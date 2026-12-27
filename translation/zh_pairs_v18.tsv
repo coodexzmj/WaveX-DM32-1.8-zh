@@ -1,0 +1,758 @@
+   P2: more	   P2:更多
+  (back after)	  (返回后)
+  (dual watch)	  (双守)
+  TX late 	  发射延迟 
+  audio 	  音频 
+# GOTO  9 del  Up Dn  Back	# 定位  9 删除  ▲▼ 返回
++ New contact	+新建联系人
++ New room	+新建房间
++ New talk group	+新建通话组
+0  drop	0  丢弃
+0 QSY  # GOTO  9 del  Up Dn	0 频移  # 定位  9 删除  ▲▼
+0-9: letters   #: delete	0-9:字母  #:删除
+0-9: letters (tap)   Back: delete	0-9:字母(短按)  Back:删除
+0.3 s	0.3秒
+0.5 s	0.5秒
+0.8 s	0.8秒
+1 h	1小时
+1 in 3	每3次
+1 in 6	每6次
+1 min	1分钟
+1 s	1秒
+1.5 s	1.5秒
+10 min	10分钟
+10 min before	提前10分钟
+10 s	10秒
+12 dB distortion	12 dB 失真
+12 h	12小时
+15 min	15分钟
+2 OK  turn	2 OK  转向
+2 h	2小时
+2 m band (US)	美国2米段
+2 min	2分钟
+2 s	2秒
+20 min	20 分钟
+20 s	20秒
+24 h	24小时
+3 min	3分钟
+30 min	30分钟
+30 s	30秒
+4 6  move	4 6  移动
+4 6 move  2 turn  8 faster  0 drop	4 6 移动  2 转向  8 加速  0 丢弃
+4 h	4小时
+5 min	5分钟
+5 min before	提前5分钟
+5 s	5秒
+60 min	60 分钟
+7 letters at most	最多7个字母
+70 cm band (US)	美国70厘米段
+8  faster	8  加速
+ALL GOOD	全部正常
+AM (RX)	调幅(收)
+AOS IN	升起倒计时
+APRS	APRS
+APRS map	APRS地图
+APRS messages	APRS短信
+APRS path	APRS路径
+APRS setup	APRS设置
+APRS weather	APRS气象
+APRS+ amber	APRS+琥珀
+APRS+ auto	APRS+自动
+APRS+ blue	APRS+蓝色
+APRS+ dark	APRS+深色
+APRS+ green	APRS+绿色
+APRS+ light	APRS+浅色
+APRS+ red	APRS+红色
+ARS	ARS
+ARTS (Yaesu)	ARTS(八重洲)
+ARTS is on (Morse app)	ARTS已开(摩斯)
+About	关于
+About WaveX	关于WaveX
+Accept	接听
+Add a talk group	添加通话组
+Adelaide	阿德莱德
+After TX	发射后
+Alaska	阿拉斯加
+Alert area	警报区域
+All	全部
+All calls	全部呼叫
+All zones	全部区域
+Already in the list	已在列表中
+Altitude	海拔
+Always	常亮
+Answer queries	应答查询
+Any	任意
+Any (F7F)	任意 (F7F)
+Any key flaps	任意键拍翅
+Any key stops it	按任意键停止
+Any key: back	按任意键返回
+Arizona	亚利桑那
+Arrived	已到达
+As FM	同 FM
+As heard	照收
+Asking the gateway...	正在询问网关...
+Asking the network...	正在询问网络...
+Athens	雅典
+Atlantic	大西洋
+Auckland	奥克兰
+Auto	自动
+Auto lock	自动锁键
+Auto off	自动关机
+Azores	亚速尔
+BE RIGHT BACK	稍等
+Back	返回
+Back: the list	返回:列表
+Backlight	背光
+Bangkok	曼谷
+Battery saver	省电模式
+Battery trim	电池校准
+Beacon	信标
+Beep level	提示音音量
+Beeps	提示音
+Best 	最佳 
+Black/orange	黑橙
+Both	双向
+Brazil	巴西
+Brightness	亮度
+Brisbane	布里斯班
+Busy lock	遇忙锁
+C4FM rooms	C4FM房间
+CALL	通话
+CALL ME	呼叫我
+CB	CB
+CB band	CB频段
+CEPT FM	欧洲FM
+CHANNELS	信道
+CLOCK	时钟
+CONTACTS	联络
+CTCSS	亚音
+CW beacon	CW信标
+CW beacon is on (Morse app)	CW信标已开(摩斯)
+Cable	写频线
+Call	呼叫
+Call alert sent	呼叫提醒已发
+Call app	呼叫
+Call ended	通话结束
+Call freq	呼叫频率
+Calling...	呼叫中...
+Callsign	呼号
+Can't send now	现在无法发送
+Carrier	载波
+Central	中部
+Channel	信道
+Channel #	信道号
+Channel's TG	本信道通话组
+Channels written	信道已写入
+Chats	聊天
+China	中国
+Choose a privacy type first	请先选加密类型
+Clock	时钟
+Clone to radio	克隆到电台
+Color code	色码
+Comment	注释
+Committed	特别任务
+Common tones	常用亚音
+Compass	罗盘
+Compressed	压缩
+Connected	已连接
+Connecting to the room...	正在连接房间...
+Contacts	联系人
+Contrast	高对比
+Course up	航向朝上
+Custom	自定义
+Cut short  OK: connect  P1: again	已截断  OK:连接  P1:重来
+Cycling	骑行
+D-STAR TX dev 	D-STAR 发射频偏 
+D-STAR reflectors	D-STAR反射器
+DAO precision	DAO精度
+DCS	数字亚音
+DG-ID RX	DG-ID接收
+DG-ID TX	DG-ID发射
+DG-ID sent	DG-ID 发送
+DIGITAL	数字
+DMR & digital	数字模式
+DMR IDs written	DMR ID 已写入
+DMR and WaveX texts	DMR/WaveX短信
+DMR check	DMR自检
+DMR contacts	DMR 联系人
+DMR is off	DMR未开
+DMR messages don't get saved	DMR 短信不保存
+DMR privacy	DMR加密
+DMR reflectors	DMR反射器
+DMR replies	DMR 回复
+DMR settings	DMR 设置
+DMR+ reflector	DMR+反射器
+DMR, by person or talk group	DMR 按人或组
+DTMF dialer	DTMF拨号
+DTMF lead-in	DTMF 前导
+DUAL	双守
+Dark	深色
+Dashes	划
+Decline	拒接
+Declined	已拒接
+Decoders	解码器
+Deep sea	深海
+Default	默认
+Default (DN)	默认(DN)
+Default (VW)	默认(VW)
+Delete	删除
+Deleted	已删除
+Destination cleared	目的地已清除
+Digipeater	数字中继
+Dim	较暗
+Dim + signal	较暗+信号
+Direct	直连
+Direct: no gateway to link	直连:无网关可连
+Display & sound	显示与声音
+Driving	驾车
+Dual watch	双守
+Dubai	迪拜
+Each one	每次
+Eastern	东部
+Echo test	回声测试
+EchoLink and AllStar nodes	EchoLink/AllStar节点
+Edit channel	编辑信道
+Edit contact	编辑联系人
+Emerg. lasts	紧急时长
+Emerg. signal	紧急信号
+Emergency	紧急
+Emergency calls	紧急呼叫
+Emergency off	紧急关闭
+Emergency signal: FM only\nThe position still goes out	紧急信号：仅 FM / 位置仍会发出
+Empty	空
+En route	途中
+Encrypt my TX	加密发射
+Encrypted	已加密
+End	结束
+End beep	结束提示
+Enter a DMR ID	输入DMR ID
+Every 1 min	每1分钟
+Every 10 s	每10秒
+Every 30 s	每30秒
+Every 5 min	每5分钟
+Every call	所有呼叫
+Everything received, newest first	所有已收,最新在前
+Exit	退出
+FLEX only	仅FLEX
+FM IDs	FM ID
+FM only: set the VFO to FM	仅FM:请把VFO设为FM
+FM radio	FM收音机
+Find a room	查找房间
+Find channel	查找信道
+Flappy	小鸟
+Flashlight	手电
+Following Doppler	多普勒跟随
+For your area	本地区
+Format	格式
+Found 	找到 
+Fox	猎狐
+Fox (ARDF)	猎狐(ARDF)
+Fox is on (Morse app)	猎狐已开(摩斯)
+Freq counter	频率计
+Freq trim	频率校准
+Full	全速
+GAMES	游戏
+GMRS / FRS	GMRS/FRS
+GO TO: APRS, Waypoints	导航:APRS/航点
+GPS	定位
+GPS track	GPS轨迹
+Game over	游戏结束
+Games	游戏
+Gateway	网关
+Gateway callsign	网关呼号
+Graphite	石墨
+Green	绿色
+Grid	网格
+Group	组
+Group (a TG)	组(通话组)
+Group radar	组雷达
+Group: OUT after	组:离组超时
+Group: max dist.	组:最远距离
+Group: poll	组:轮询
+Gust	阵风
+HEARD	已听到
+HUNT	猎频
+Ham bands only	仅业余频段
+Hands-free talk ended (3 min)	免提通话结束(3分钟)
+Hawaii	夏威夷
+Heading	航向
+Hear	监听
+High	高
+High power	高功率
+Hold PTT, or P2 to talk hands-free	按住PTT或P2免提讲话
+House	房屋
+IMAGES	图像
+IN RANGE	在范围内
+Ident matches	识别码匹配
+Images	图像
+In service	执勤
+Inbox	收件箱
+Incoming	呼入
+India	印度
+Johannesburg	约翰内斯堡
+KISS on	KISS 开关
+Keep TG	保留通话组
+Key ID	密钥ID
+Key lock	锁键
+Keypad	拨号盘
+Keys	按键
+LED	指示灯
+LINES	线路
+LINK TO	连接到
+LOCK  	锁定  
+LOCKED	已锁定
+LOS IN	落下倒计时
+Last heard	最近听到
+Last sent	最后发送
+Last try	最后尝试
+Let go of PTT to listen	松开PTT收听
+Light	亮色
+Light + sound	灯光+声音
+Link reflector	连接反射器
+Link status	链路状态
+Linking...	正在连接...
+List name	列表名称
+Listening	守听中
+Listening for SSDV pictures	正在接收SSDV图像
+Listening for the ident	正在收听识别码
+Load the ones for your area	载入本地中继
+Lock & power	锁定与电源
+London	伦敦
+Long	长
+Longer than the TX limit (Settings)	超过发射限时(设置)
+Looking for the pass...	正在寻找过境...
+Low	低
+M17 reflector	M17 反射器
+M17 reflectors	M17 反射器
+MAX EL	最大仰角
+MDC ID	MDC ID
+MESSAGES	信息
+MY POSITION	我的位置
+Magnetic north	磁北
+Man down	跌倒报警
+Melody	旋律
+Message chime	信息提示音
+Message to	发给
+Messages	短信
+Mic TX	话筒电平
+Mic-E status	Mic-E状态
+Mid	中
+Missed	未接
+Missed call	未接来电
+Mode	模式
+Module	模块
+Monitor	监听
+More settings	更多设置
+Morse	摩斯
+Morse ID: 	摩斯ID: 
+Morse needs an FM channel	莫尔斯需要 FM 信道
+Moscow	莫斯科
+Motorola	摩托罗拉
+Mountain	山地
+Mute	静音
+Muted	已静音
+My DMR ID	我的DMR ID
+My MDC ID	我的MDC ID
+My NXDN ID	我的NXDN ID
+My P25 ID	我的P25 ID
+My beacon	我的信标
+My calls	我的呼叫
+My dPMR ID	我的dPMR ID
+My group	我的组
+My position: needs a GPS fix	我的位置：需要 GPS 定位
+My zones	我的区域
+NEXT	下一
+NO	否
+NO LOCK	未锁定
+NO PASS	无过境
+NXDN reflectors	NXDN反射器
+NXDN settings	NXDN设置
+NXDN talk group	NXDN通话组
+NXDN talk groups	NXDN通话组
+Name	名称
+Narrow	窄
+Needs a GPS fix	需要GPS定位
+Needs a GPS fix once	需一次GPS定位
+Needs an FM channel	需要 FM 信道
+Network	网络
+New channel	新建信道
+New contact	新建联系人
+New message	新短信
+Newfoundland	纽芬兰
+Next zone	下一区域
+Night red	夜红
+No APRS weather yet	暂无APRS气象
+No DMR ID: not saved	无DMR ID:未保存
+No alerts yet	暂无警报
+No answer	无人接听
+No calls yet	暂无通话
+No callsign	无呼号
+No data	无数据
+No data from the GPS yet	暂无GPS数据
+No heading yet:	暂无航向:
+No messages yet	暂无信息
+No pass in the next day	明天前无过境
+No picture yet	暂无图像
+No private contacts	无私聊联系人
+No receive frequency: not saved	无接收频率:未保存
+No reflector	无反射器
+No repeaters yet	暂无中继
+No signal	无信号
+No talk groups yet	暂无通话组
+No texts yet	暂无短信
+None	无
+None left	无可用
+None yet	暂无
+None: every alert sounds	无:所有警报都响
+Normal	常规
+North up	北上
+Not a frequency	不是频率
+Not a ham band in Region 1	R1区非业余频段
+Not a ham band in Region 2	R2区非业余频段
+Not a ham band in Region 3	R3区非业余频段
+Not a reflector name	不是反射器名
+Not changed	未更改
+Not deleted: flash busy	未删除:存储忙
+Not encrypted	未加密
+Not on DMR: texts can't go out	非DMR信道无法发短信
+Not saved: flash busy	未保存:存储忙
+Not saved: flash full or busy	未保存:存储满或忙
+Not saved: list full	未保存:列表已满
+Not sent	未发送
+Not set	未设置
+Nothing found	未找到
+OK P2: next   P1: back   #: UTC offset	OK P2:下一个 P1:上一个 #:UTC偏移
+OK P2: next   P1: back   #: type one	OK P2:下一个 P1:上一个 #:输入
+OK P2: next   P1: back one	OK P2:下一个 P1:上一个
+OK P2: next   P1: back one   #: reset	OK P2:下一个 P1:上一个 #:重置
+OK msg  # GOTO  * group  9 del	OK 短信  # 定位  * 分组  9 删除
+OK msg  # GOTO  * out  9 del	OK 短信  # 定位  * 移出  9 删除
+OK msg 0 QSY # GOTO * grp 9 del	OK 短信 0 频移 # 定位 * 分组 9 删除
+OK msg 0 QSY # GOTO * ungrp 9 del	OK 短信 0 频移 # 定位 * 解组 9 删除
+OK or 1-4 to play	OK或1-4开始
+OK to play again	OK再玩一次
+OK: GPS, cable, power, light ...	OK:定位/写频线/功率/背光等
+OK: Go / *: MHz	OK: 进入 / *: MHz
+OK: done	OK:完成
+OK: link   Back: other reflector	OK:连接  Back:换反射器
+OK: open   #: both off	OK:打开 #:全部关
+OK: pass, sky, pointing and tuning	OK:过境/星空/指向/调谐
+OK: search this node	OK: 搜索此节点
+OK: start / stop   *: reset   #: timer	OK:开始/停止 *:重置 #:计时
+OK: tune it and read its ident	OK:调谐并读取识别码
+OK: tune the radio	OK:调谐电台
+ON MY WAY	在路上
+OUT OF RANGE	超出范围
+Off	关
+Off duty	下班
+Off the list	不在列表中
+Offset	频差
+Old zones	旧区域
+On	开
+On (control ch.)	开(控制信道)
+On air	通话中
+Only these sound	仅这些地区响铃
+Open (all)	开放(全部)
+Open mic	常开话筒
+Outdoor	室外
+Outgoing	呼出
+P1 P2: list   0-9: type one   #: reset	P1 P2:列表 0-9:输入 #:重置
+P1 hold	P1长按
+P1: all   P2: FCS   Up: find by name	P1:全部  P2:FCS  ▲:按名称查找
+P2 hold	P2长按
+P25 reflectors	P25反射器
+P25 settings	P25设置
+P25 talk group	P25通话组
+P25 talk groups	P25通话组
+P25 trunking	P25集群
+P2: +0.1 ppm   P1: -0.1 ppm   #: 0	P2:+0.1 P1:-0.1 #:归零
+PAGER	寻呼
+PC link: done	PC 连接:完成
+PC talk groups	PC通话组
+PH 1  	阶段1 
+PH 2  	阶段2 
+PL AM	波兰AM
+PL FM	波兰FM
+POCSAG + FLEX	POCSAG+FLEX
+POCSAG and FLEX pages	POCSAG/FLEX寻呼
+POCSAG only	仅POCSAG
+POS 	位置 
+PTT B is the extra SK hold	PTT B 为 SK 长按附加功能
+PTT latch	PTT锁定
+PTT: talk to the parrot	PTT:对鹦鹉讲话
+Pac-Man	吃豆人
+Pacific	太平洋
+Packet images (FSK)	数据包图像(FSK)
+Packet sound	数据包声音
+Page alert	寻呼提醒
+Pager	寻呼
+Pager mode	寻呼模式
+Paris	巴黎
+Parrot off	鹦鹉已关
+Pass	过境
+Pass alarm	过境提醒
+Perth	珀斯
+Phonetic alphabet	字母表
+Pick a YSF channel first	请先选YSF信道
+Pick a dPMR channel first	请先选dPMR信道
+Pick a digital channel	请选数字信道
+Pick a talk group (Talk group row)	请选通话组(通话组行)
+Ping to 	呼叫 
+Pink	粉色
+Plain	明文
+Power	功率
+Power-on PIN	开机密码
+Press * again to delete it	再按*删除
+Press * again to take it out	再按*移除
+Press any key	按任意键
+Priority	优先
+Priority ch.	优先信道
+Privacy key	加密密钥
+Private	私聊
+Private (a person)	私人(个人)
+Private ID	私人ID
+Q codes	Q简语
+QRL?	QRL?（有人占用吗）
+QRT	QRT（停止发报）
+QRV	QRV（就绪）
+QRV?	在守听?
+QRX	稍候
+QRZ?	QRZ?（谁在呼叫）
+QSL	QSL
+Quick settings	快捷设置
+RADIO	电台
+RDS ALARM\nEmergency announcement	RDS 警报 / 紧急广播
+RECENT	最近
+REPEAT	中继
+REPEATERS	中继
+ROOM NAME	房间名
+RX AGC	接收AGC
+RX gain	接收增益
+RX list	接收列表
+RX lists	接收列表
+RX only	仅接收
+RX tone	接收亚音
+RX/TX	收/发
+RX/TX + blink	收/发+闪灯
+Radial 	径向 
+Radio	电台
+Radio check	电台自检
+Rain	降雨
+Receive	接收
+Recent	最近
+Recents	最近通话
+Redial	重拨
+Ref module	反射模块
+Ref number	反射编号
+Reference	参考
+Reflector	反射器
+Reflectors	反射器
+Region	地区
+Repeater	中继
+Repeaters written	中继已写入
+Resume	扫描恢复
+Returning	返回
+Reverse	倒频
+Roam after	漫游延时
+Roam below	漫游低于
+Roam now	立即漫游
+Roaming	漫游
+Roger	结束音
+Roger level	结束音音量
+Room	房间
+Route	路由
+Route: Gateway first	先把路由设成网关
+S-meter	信号表
+SAT	卫星
+SCAN	扫描
+SCOPE	频谱
+SENDING	发送中
+SETUP	设置
+SIGNALS	信号
+SK1 hold	SK1长按
+SK1 key	SK1键
+SK2 hold	SK2长按
+SK2 key	SK2键
+SSB (RX)	单边带(收)
+SSDV	SSDV
+SSTV	SSTV
+SSTV send	SSTV发送
+Sailing	帆船
+Satellites	卫星
+Satellites written	卫星已写入
+Save VFO	保存VFO
+Saved	已保存
+Scan	扫描
+Scan & more	扫描与更多
+Scan at start	开机扫描
+Scope	频谱
+Searching	搜索中
+Send alias	发送别名
+Sending...	发送中...
+Sent	已发送
+Sent to 	发给 
+Set the channel's CAN first	先设信道的CAN
+Set your DMR ID (Contacts)	设置DMR ID(联系人)
+Set your DMR ID in Contacts	在联系人中设置DMR ID
+Set your callsign first	请先设呼号
+Set your callsign first (9: Setup)	请先设呼号(9:设置)
+Settings	设置
+Settings: saving failed	设置保存失败
+Share GPS	共享GPS
+Side B is not set	B 侧未设置
+Signal graph	信号曲线
+Signal reports	信号报告
+Skip	跳过
+Sleep timer	睡眠定时
+Smart	智能
+Smart profile	智能模式
+Snake	贪吃蛇
+Special	特别
+Speed	速度
+Squelch	静噪
+Standard	标准
+Start	开始
+Start-up picture written	开机图已写入
+Start-up sound	开机音
+Start-up, filled	开机图(铺满)
+Start-up, whole	开机图(完整)
+Status beacon	状态信标
+Status text	状态文本
+Steer: Up Dn P1 P2 or 2 4 6 8	转向：▲▼ P1 P2 或 2 4 6 8
+Step	步进
+Stop	停止
+Stopped	已停止
+Stopped by a key	按键停止
+Sydney	悉尼
+Symbol	图标
+Symbol (SSID)	图标(SSID)
+TEXT	短信
+THANKS	谢谢
+TNX	谢谢
+TOOLS	工具
+TS 1	时隙1
+TS 2	时隙2
+TX NAC	发射NAC
+TX RAN	发射RAN
+TX delay	发射延时
+TX limit	发射限时
+TX power	发射功率
+TX tone	发射亚音
+Talk	讲话
+Talk group	通话组
+Talk group 1-65535	通话组 1-65535
+Talk to	呼叫
+Talk tone	通话提示
+Talkaround	直通
+Talking	讲话中
+Test card	测试卡
+Tetris	俄罗斯方块
+Text	短信
+Text alerts	短信提示
+Text app	短信
+Text format	文本格式
+The list is full	列表已满
+The satellite's tone	卫星音调
+Theme	主题
+This channel	本信道
+This zone	本区域
+Time left	剩余时间
+Time zone	时区
+Timeslot	时隙
+To (UR)	目标(UR)
+To you, and bulletins	发给我的和广播
+Tokyo	东京
+Tone	音调
+Tone 74.4 Hz (arms SO-50)	74.4Hz音调(启动SO-50)
+Tone scan	亚音扫描
+Tools	工具
+Transmit	发射
+True north	真北
+Trunk	集群
+Trunking	集群
+Tune 108.00-117.95 MHz on home	在主页调谐108.00-117.95MHz
+Type a DMR text	输入DMR短信
+Type a message	输入信息
+Type a name	输入名称
+Type a name to find	输入名称查找
+Type a number	输入号码
+Type a room number	输入房间号
+Type a text	输入短信
+Type an ID, or 0 for the radio's	输入ID,或0用本机
+Type below, OK sends it	下方输入,OK发送
+Type the reflector	输入反射器
+Type their DMR ID	输入对方DMR ID
+UK FM	英国FM
+URGENT	紧急
+US AM	美国AM
+UTC offset	UTC偏移
+Up Dn: next VOR   #: GO TO	上下:下一个VOR #:导航
+VFO / channel	VFO/信道
+VIS code	VIS码
+VOR	VOR
+VOR ident	VOR识别
+VOX	声控
+Variation	磁偏
+Voice	语音
+Voice sent	语音发送
+WEAK  	弱信号
+WEATHER	天气
+WHERE ARE YOU?	你在哪?
+WIRES-X	WIRES-X
+WIRES-X rooms	WIRES-X 房间
+WIRES-X rooms fit in the waterfall	WIRES-X 房间显示在瀑布图内
+Walking	步行
+Watchdog	看门狗
+WaveX call	WaveX呼叫
+WaveX zone	WaveX区域
+Waypoints	航点
+Weather	天气
+Weather alert	天气警报
+Weather alerts	天气警报
+Weather radio	气象电台
+When idle	空闲时
+Wide	宽
+Wide receive	宽频接收
+Width	带宽
+Writing channels	正在写入信道
+XLX module	XLX模块
+XLX reflector	XLX反射器
+YES	是
+YSF goes out as DN	YSF以DN发送
+YSF goes out as VW (full rate)	YSF以VW全速率发送
+YSF reflectors	YSF反射器
+YSF rooms	YSF房间
+YSF settings	YSF设置
+You have arrived	已到达目的地
+Your DMR calls go out clear	DMR呼出未加密
+Your DMR calls go out encrypted	DMR呼出已加密
+Your callsign	我的呼号
+Your radioid.net ID	你的radioid.net ID
+Your symbol	我的图标
+ZONES	区域
+Zone	区域
+Zone name	区域名
+Zones	区域
+Zones & region	区域
+and the radio on until it is done	写完之前保持开机
+dPMR IDs have 7 digits	dPMR ID为7位
+dPMR contacts	dPMR联系人
+dPMR settings	dPMR设置
+failed	失败
+in a call	通话中
+move a bit	稍微移动
+move to get one	移动后获取
+no match	无匹配
+not your area	非本地区
+reading GPS track	读取 GPS 轨迹
+reading channels	读取信道
+reading settings	读取设置
+weather station	气象站
+weather.gov/nwr/counties	weather.gov/nwr/counties
+writing DMR IDs	写入 DMR ID
+writing channels	写入信道
+writing repeaters	写入中继
+writing satellites	写入卫星
+writing settings	写入设置
+writing start-up picture	写入开机图
+your area	本地区

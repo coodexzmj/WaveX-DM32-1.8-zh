@@ -1,0 +1,5 @@
+source/build/
+*.o
+*.elf
+*.map
+__pycache__/
