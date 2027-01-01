@@ -257,41 +257,61 @@ void ui_reapply(void) { analog_apply(); ui_crypt_apply(); }
 // Returns the code (octal digits as a number, 0 none), *inv = inverted
 static int light_home;
 
-// ---- key actions (Settings > Keys): what SK1, and SK1 / SK2 / P1 / P2 held, do ----
+// ---- key actions (Settings > Keys): the one job list (1.8.1zh) for SK1, SK2, P1, P2, * and #, short or held ----
 static void key_action(int a)
 {
+	char t[80], *p;
 	switch (a) {
-	case 1: fm_button(); return;
-	case 2: light_home = screen == S_HOME; open_app(A_LIGHT); return;
-	case 3: radio_monitor(!radio_monitoring()); toast(radio_monitoring() ? ui_tr(TXT_HOME_MONITOR_ON) : ui_tr(TXT_HOME_MONITOR_OFF)); if (screen == S_HOME) home_pills(); return;
-	case 4: if (screen != S_HOME) { screen = S_HOME; home_draw(); } radio_scan(!radio_scanning()); home_live(); return;
-	case 5: open_app(A_CALL); return;
-	case 6: open_app(A_SMETER); return;
-	case 7: { int was = radio_is_vfo() ? 0 : vfo_clean(); radio_toggle_vfo(); if (screen == S_HOME) home_draw(); vfo_clean_note(was); return; }	// (1.3: the VFO comes up clean)
-	case 8: { int z = radio_zone(), zc = zone_count();
-		for (int k = 0; k < zc; k++) { z = (z + 1) % zc; if (zone_len(z)) break; }
-		radio_select(z, 0); { char t[80], *p = put_s(t, ui_tr(TXT_UI_ZONE_PREFIX)); const char *name = ui_zone_name(z); int n = utf8_prefix_len(name, 16); memcpy(p, name, n); p[n] = 0; toast(t); }
-		if (screen == S_HOME) home_draw();
-		return; }
-	case 9: ui_setting(SET_POWER)->v = (uint8_t)((ui_setting(SET_POWER)->v + 1) % 3); settings_apply(SET_POWER);
-		{ char t[80], *p = put_s(t, ui_tr(TXT_HOME_TX_POWER_PREFIX)); put_s(p, ui_setting_value(SET_POWER, ui_setting(SET_POWER)->v)); toast(t); } return;
-	case 10: key_lock = !key_lock; status_bar(); toast(key_lock ? ui_tr(TXT_HOME_KEYS_LOCKED_HINT) : ui_tr(TXT_HOME_KEYS_UNLOCKED)); return;	// 1.5: the same key unlocks
-	case 11: dual_set(!radio_dual_on()); toast(radio_dual_on() ? ui_tr(TXT_HOME_DUAL_ON) : ui_tr(TXT_HOME_DUAL_OFF)); if (screen == S_HOME) home_draw(); return;
-	case 12: open_app(A_TEXT); return;
-	case 13: open_app(A_GPS); return;
-	case 14: open_app(A_WEATHER); return;
-	case 15: open_app(A_FIND); return;
-	case 16: quick_open(); return;	// (PR #153)
+	case 1: radio_monitor(!radio_monitoring()); toast(radio_monitoring() ? ui_tr(TXT_HOME_MONITOR_ON) : ui_tr(TXT_HOME_MONITOR_OFF)); if (screen == S_HOME) home_pills(); return;
+	case 2: { int was = radio_is_vfo() ? 0 : vfo_clean(); radio_toggle_vfo(); if (screen == S_HOME) home_draw(); vfo_clean_note(was); return; }	// (1.3: the VFO comes up clean)
+	case 3: ab_swap_key(); return;						// 1.8.1zh: the A/B swap, what * did
+	case 4: dual_set(!radio_dual_on()); toast(radio_dual_on() ? ui_tr(TXT_HOME_DUAL_ON) : ui_tr(TXT_HOME_DUAL_OFF)); if (screen == S_HOME) home_draw(); return;
+	case 5: case 6: { int z = radio_zone(), zc = zone_count();		// 1.8.1zh: the zones back as well as on
+		for (int k = 0; k < zc; k++) { z = a == 6 ? (z + 1) % zc : (z + zc - 1) % zc; if (zone_len(z) && ui_zone_shown(z)) break; }
+		radio_select(z, 0); p = put_s(t, ui_tr(TXT_UI_ZONE_PREFIX)); { const char *name = ui_zone_name(z); int n = utf8_prefix_len(name, 16); memcpy(p, name, n); p[n] = 0; }
+		toast(t); if (screen == S_HOME) home_draw(); return; }
+	case 7: ui_setting(SET_POWER)->v = (uint8_t)((ui_setting(SET_POWER)->v + 1) % 3); settings_apply(SET_POWER);
+		p = put_s(t, ui_tr(TXT_HOME_TX_POWER_PREFIX)); put_s(p, ui_setting_value(SET_POWER, ui_setting(SET_POWER)->v)); toast(t); return;
+	case 8: key_lock = !key_lock; status_bar(); toast(key_lock ? ui_tr(TXT_HOME_KEYS_LOCKED_HINT) : ui_tr(TXT_HOME_KEYS_UNLOCKED)); return;	// 1.5: the same key unlocks
+	case 9: open_app(A_TEXT); return;
+	case 10: fm_button(); return;
+	case 11: ui_setting(SET_GPS)->v ^= 1; settings_apply(SET_GPS);	// 1.8.1zh: the GPS on and off
+		p = put_s(t, "GPS "); put_s(p, ui_setting(SET_GPS)->v ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF)); toast(t);
+		if (screen == S_HOME) { status_bar(); home_gps(); } return;
+	case 12:								// 1.8.1zh: the timed APRS beacon on and off (an emergency beacon stays on)
+		if (saved.beacon == 6) { toast(ui_tr(TXT_APRS_EMERGENCY)); return; }
+		if (saved.beacon) { saved.x[194] = saved.beacon; saved.beacon = 0; }
+		else saved.beacon = saved.x[194] && saved.x[194] != 6 ? saved.x[194] : 1;
+		settings_dirty();
+		p = put_s(t, "APRS "); put_s(p, saved.beacon ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF)); toast(t); return;
+	case 13: mode_button(); return;					// 1.8.1zh: what a short SK1 does
+	case 14: { const char *r = radio_beacon(); if (r) toast(ui_tr_radio_notice(r)); return; }	// 1.8.1zh: the beacon out now
+	case 15: open_app(A_WEATHER); return;
+	case 16: if (screen != S_HOME) { screen = S_HOME; home_draw(); } radio_scan(!radio_scanning()); home_live(); return;
+	case 17: light_home = screen == S_HOME; open_app(A_LIGHT); return;
+	case 18: open_app(A_CALL); return;
+	case 19: open_app(A_SMETER); return;
+	case 20: toast(radio_roam_now() ? ui_tr(TXT_HOME_ROAM_SEARCH) : ui_tr(TXT_HOME_ROAM_NEEDS_DMR)); return;	// EA7JRS (#66)
+	case 21: open_app(A_FIND); return;
+	case 22: quick_open(); return;	// (PR #153)
+	case 24: if (screen == S_HOME && ched_open_current()) return;	// 1.8.1zh: the channel edit, the channel in use's
+		toast(ui_tr(TXT_QA_NEEDS_CHANNEL)); return;	// (on the VFO, or not from the home screen, it says so)
 	}
 }
 static int pend_key, pend_fired, k11_bypass;
 static uint32_t pend_ms;
+void ui_key_job(int a) { key_action(a); }	// 1.8.1zh: the key jobs (radio_views.c: * lets go)
 static int long_setting(int k)
 {
 	if (k == K_SK1) return SET_SK1L;
 	if (k == K_SK2) return SET_SK2L;
 	if (screen != S_HOME) return -1;	// P1 / P2 held: only on the home screen (lists use them)
-	return k == K_P1 ? SET_P1L : k == K_P2 ? SET_P2L : -1;
+	// 1.8.1zh: * can hold a job (a * hold keeps its monitor / EDIT when no job is set: radio_views.c). The # hold
+	// is not assignable: it opens the quick-action picker (the keys11 code below)
+	if (k == K_P1) return SET_P1L;
+	if (k == K_P2) return SET_P2L;
+	if (k == K_STAR) return SET_STARL;
+	return -1;
 }
 static void ui_key2(int k);
 static int keys11_key(int k)		// 1: this key is handled (or waits to see whether it is held)
@@ -300,6 +320,8 @@ static int keys11_key(int k)		// 1: this key is handled (or waits to see whether
 	if (pend_key) return k == pend_key;	// its auto-repeat while held
 	int ls = long_setting(k);
 	if (ls >= 0 && ui_setting(ls)->v) { pend_key = k; pend_fired = 0; pend_ms = 0; return 1; }
+	// 1.8.1zh: # held on the home screen opens the quick-action picker; a quick let-go does the key's own job
+	if (k == K_HASH && screen == S_HOME) { pend_key = k; pend_fired = 0; pend_ms = 0; return 1; }
 	// 1.3: SK1 held with no hold job set. On the VFO: straight back to the channels, from any mode. On a channel, with
 	// another zone in channel mode to go to: that zone (zone to zone without stepping through every channel). The
 	// press then acts when the key is let go; with nothing to hold for it acts at once, as before
@@ -317,6 +339,7 @@ static void keys11_tick(uint32_t ms)
 		if (pend_ms >= 700 && !pend_fired) {
 			int ls = long_setting(pend_key); pend_fired = 1;
 			if ((pend_key == K_SK1 || pend_key == K_SK2) && ls >= 0 && ui_setting(ls)->v == ACT_PTTB) pttb_begin();	// (PR #204)
+			else if (pend_key == K_HASH) { if (rv.scan) radio_scan(0); open_app(A_QAPICK); }	// 1.8.1zh: the # hold, the quick-action picker
 			else if (ls >= 0 && ui_setting(ls)->v) key_action(ui_setting(ls)->v);
 			else if (pend_key == K_SK1 && screen == S_HOME && radio_is_vfo()) { if (rv.scan) radio_scan(0); to_channels(); home_draw(); if (!radio_is_vfo()) ch_note(); }	// 1.3
 			else if (pend_key == K_SK1 && screen == S_HOME && radio_zone_ch_jump()) { home_draw(); ch_note(); }
@@ -370,6 +393,7 @@ void open_app(ui_app_t id)
 	if (id == A_MSGS || id == A_INBOX) { led_unread &= (uint8_t)~2; unread_txt = 0; }	// 1.6: MESSAGES (PR #133) shows the DMR texts too: the top bar's message icon goes
 	if (id == A_GAME) games_open();
 	if (id == A_TOOLS) tools_list();
+	if (id == A_QAPICK) qa_list();	// 1.8.1zh: the # hold's quick-action picker
 	if (id == A_CB) cb_open();
 	if (id == A_TONE) tone_open();
 	if (id == A_WEATHER) weather_open();
@@ -392,17 +416,9 @@ static void scope_off_for_tx(void) { if (screen == S_APP && (app_id == A_SCOPE |
 
 static int light_home;		// the flashlight came from home (SK2): back there
 
-static void sk2_action(void)		// Settings > SK2 key
+static void sk2_action(void)		// Settings > SK2 key (1.8.1zh: the one job list, so key_action does it)
 {
-	switch (ui_setting(SET_SK2)->v) {
-	case 1: light_home = screen == S_HOME; open_app(A_LIGHT); return;
-	case 2: radio_monitor(!radio_monitoring()); toast(radio_monitoring() ? ui_tr(TXT_HOME_MONITOR_ON) : ui_tr(TXT_HOME_MONITOR_OFF)); if (screen == S_HOME) home_pills(); return;
-	case 3: if (screen != S_HOME) { screen = S_HOME; home_draw(); } radio_scan(!radio_scanning()); home_live(); return;
-	case 4: open_app(A_CALL); return;
-	case 5: open_app(A_SMETER); return;
-	case 6: toast(radio_roam_now() ? ui_tr(TXT_HOME_ROAM_SEARCH) : ui_tr(TXT_HOME_ROAM_NEEDS_DMR)); return;	// EA7JRS (#66)
-	default: fm_button(); return;
-	}
+	key_action(ui_setting(SET_SK2)->v);
 }
 void ui_leave_app(void)
 {
@@ -442,6 +458,7 @@ static void app_key(int k)
 	if (k == K_BACK && app_id == A_CHATS && chats_back()) return;
 	if (k == K_BACK && app_id == A_CHANNELS && channels_back()) return;
 	if (k == K_BACK && app_id == A_CONTACTS && contacts_back()) return;
+	if (k == K_BACK && app_id == A_CONTACTS) { dvapps_back(A_CONTACTS); return; }	// 1.8.1zh: Contacts lives in the DV tile now: back to its list
 	if (k == K_BACK && app_id == A_SAT && sats_back(&active_list)) return;
 	if (k == K_BACK && app_id == A_PAGER && pager_back()) return;
 	if (app_id == A_SSTV && sstv_key(k)) return;	// typing its frequency
@@ -726,13 +743,16 @@ static void home_key(int k)
 		  if (!v0 && radio_zone() != z0) ch_note(); }	// 1.3: channel mode went on into the next ticked zone
 		return;
 	case K_P1: case K_P2:
+		if (ui_setting(k == K_P1 ? SET_P1K : SET_P2K)->v) { key_action(ui_setting(k == K_P1 ? SET_P1K : SET_P2K)->v); return; }	// 1.8.1zh: the key's own job; 0 keeps the squelch
 		if (radio_sq_step(k == K_P2 ? 1 : -1)) { home_pills(); return; }	// the channel's own squelch: stepped on the channel itself
 		rv.sq = (uint8_t)(k == K_P2 ? (rv.sq < 9 ? rv.sq + 1 : 9) : (rv.sq ? rv.sq - 1 : 0));
 		ui_setting(SET_SQ)->v = rv.sq; settings_apply(SET_SQ);	// 1.1.3: kept across power-off (it wasn't)
 		home_pills();
 		if (radio_sq_now() != rv.sq) toast(ui_tr(TXT_HOME_OWN_SQUELCH));	// 1.1.3: per-channel squelch wins
 		return;
-	case K_HASH: radio_scan(!radio_scanning()); home_live(); return;	// # scans (the SCAN pill shows it), as on the UV-32
+	case K_HASH:								// 1.8.1zh: # has its own job (0: the scan, as before)
+		if (ui_setting(SET_HASHK)->v) { key_action(ui_setting(SET_HASHK)->v); return; }
+		radio_scan(!radio_scanning()); home_live(); return;	// # scans (the SCAN pill shows it), as on the UV-32
 	case K_BACK: if (rv.scan) { radio_scan(0); home_live(); } return;	// 1.7 (PR #180, EA7JRS): Back stops the scan where it is, as PTT does
 	case K_STAR:
 		if (rv.scan) {		// *: this one out until power-off; * again within 3 s: for good (1.3)

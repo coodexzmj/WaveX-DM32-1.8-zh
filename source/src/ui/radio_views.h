@@ -14,6 +14,7 @@ void dual_draw(void);
 void dual_key(int key);
 void dual_star_arm(void);
 void dual_star_tick(uint32_t ms, int held_key);
+void ab_swap_key(void);	// 1.8.1zh: the key jobs' A/B swap
 
 void repeaters_open(void);
 void repeaters_draw(void);

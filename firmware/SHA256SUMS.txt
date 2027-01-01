@@ -1,1 +1,1 @@
-fab86656234aa425225108d9ef66691cdfaff5da57310111b0cc0fb2c66c2b9f  WaveX-DM32-1.8-中文版模块刷机页.html
+b15740c74feab4cbd129fdb576b354c34aa4ff58d68d0a2e1ef2bbb6a5bb24b4 *firmware/WaveX-DM32-1.8-中文版模块刷机页.html

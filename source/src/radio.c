@@ -2935,7 +2935,11 @@ void radio_init(void)
 	if (saved.x[123]) { prio_z = saved.x[123] - 1; prio_i = saved.x[124] | saved.x[125] << 8; }
 	vfo = saved.vfo; zone = saved.zone; idx = saved.idx | saved.x[122] << 8;
 	if (saved.vfo_hz >= 16000000 && saved.vfo_hz <= 1300000000) vfo_hz = saved.vfo_hz;
-	if (zone >= zone_count() || !zone_len(zone)) { zone = 0; idx = 0; }
+	if (zone >= zone_count() || !zone_len(zone) || (zone == 0 && !zone0_shown)) {	// 1.8.1zh (BI4BYF): not on a hidden WaveX zone
+		zone = 0; idx = 0;
+		if (!zone0_shown || !zone_len(0))
+			for (int z = 3; z < zone_count(); z++) if (zone_len(z)) { zone = z; break; }	// the user's first zone that has channels (your zones, the codeplug's, the personal list)
+	}
 	if (idx >= zone_len(zone)) idx = 0;
 	tune();
 }

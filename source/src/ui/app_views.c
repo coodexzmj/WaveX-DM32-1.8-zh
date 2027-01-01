@@ -61,6 +61,7 @@ static const ui_app_view_t views[A_NONE] = {
 	[A_INBOX] = { inbox_draw_full, inbox_key },
 	[A_CHATS] = { chats_draw, chats_key },
 	[A_DV] = { dvapps_draw, dvapps_key },
+	[A_QAPICK] = { qa_draw, qa_key },	// 1.8.1zh: the # hold's quick-action picker
 	[A_IMAGES] = { images_draw, images_key },
 	[A_NET] = { net_draw_full, net_key },
 	[A_LIGHT] = { light_draw, 0 },

@@ -70,7 +70,6 @@ static const ui_value_t v_pin[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_ON) };
 static const ui_value_t v_dlevel[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_AUTO) };
 static const ui_value_t v_scanres[] = { V_TEXT(VAL_CARRIER), V_RAW("5 s"), V_TEXT(VAL_STOP) };
 static const ui_value_t v_btrim[] = { V_RAW("0"), V_RAW("+0.1 V"), V_RAW("+0.2 V"), V_RAW("+0.3 V"), V_RAW("-0.3 V"), V_RAW("-0.2 V"), V_RAW("-0.1 V") };
-static const ui_value_t v_sk2[] = { V_TEXT(VAL_FM_RADIO), V_TEXT(VAL_FLASHLIGHT), V_TEXT(VAL_MONITOR), V_TEXT(VAL_SCAN), V_TEXT(VAL_CALL_APP), V_TEXT(VAL_S_METER), V_TEXT(VAL_ROAM_NOW) };
 static const ui_value_t v_trim[] = { V_RAW("0"), V_RAW("+1 ppm"), V_RAW("+2 ppm"), V_RAW("+3 ppm"), V_RAW("+4 ppm"), V_RAW("+5 ppm"), V_RAW("-5 ppm"), V_RAW("-4 ppm"), V_RAW("-3 ppm"), V_RAW("-2 ppm"), V_RAW("-1 ppm") };
 static const ui_value_t v_bright[] = { V_RAW("100%"), V_RAW("75%"), V_RAW("50%"), V_RAW("25%") };
 static const ui_value_t v_dimmode[] = { V_TEXT(VAL_DIM), V_TEXT(VAL_DIM_SIGNAL), V_TEXT(VAL_DARK) };
@@ -79,12 +78,16 @@ static const ui_value_t v_scanall[] = { V_TEXT(VAL_THIS_ZONE), V_TEXT(VAL_MY_ZON
 static const ui_value_t v_sleep[] = { V_TEXT(VAL_OFF), V_RAW("15 min"), V_RAW("30 min"), V_RAW("1 h"), V_RAW("2 h") };	// 1.7: hours as Auto off writes them
 static const ui_value_t v_track[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_EVERY_10S), V_TEXT(VAL_EVERY_30S), V_TEXT(VAL_EVERY_1MIN), V_TEXT(VAL_EVERY_5MIN) };
 static const ui_value_t v_satalarm[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_BEFORE_5MIN), V_TEXT(VAL_BEFORE_10MIN) };
-static const ui_value_t v_keyact[] = { V_TEXT(VAL_DEFAULT), V_TEXT(VAL_FM_RADIO), V_TEXT(VAL_FLASHLIGHT), V_TEXT(VAL_MONITOR), V_TEXT(VAL_SCAN), V_TEXT(VAL_CALL_APP), V_TEXT(VAL_S_METER), V_TEXT(VAL_VFO_CHANNEL), V_TEXT(VAL_NEXT_ZONE),
-	V_TEXT(PREF_POWER), V_TEXT(VAL_KEY_LOCK), V_TEXT(VAL_DUAL_WATCH), V_TEXT(VAL_TEXT_APP), V_RAW("GPS"), V_TEXT(VAL_WEATHER), V_TEXT(VAL_FIND_CHANNEL), V_TEXT(SETTINGS_QUICK) };	// (16: PR #153)
-// (thiccnugget, PR #204) SK1 hold and SK2 hold only: the same list, plus PTT B (kept last so Quick settings stays 16)
-static const ui_value_t v_holdb[] = { V_TEXT(VAL_DEFAULT), V_TEXT(VAL_FM_RADIO), V_TEXT(VAL_FLASHLIGHT), V_TEXT(VAL_MONITOR), V_TEXT(VAL_SCAN), V_TEXT(VAL_CALL_APP), V_TEXT(VAL_S_METER), V_TEXT(VAL_VFO_CHANNEL), V_TEXT(VAL_NEXT_ZONE),
-	V_TEXT(PREF_POWER), V_TEXT(VAL_KEY_LOCK), V_TEXT(VAL_DUAL_WATCH), V_TEXT(VAL_TEXT_APP), V_RAW("GPS"), V_TEXT(VAL_WEATHER), V_TEXT(VAL_FIND_CHANNEL), V_TEXT(SETTINGS_QUICK), V_RAW("PTT B") };
-_Static_assert(sizeof v_keyact / sizeof v_keyact[0] == 17 && sizeof v_holdb / sizeof v_holdb[0] - 1 == ACT_PTTB, "PTT B is the extra SK hold");
+// 1.8.1zh (BI4BYF): one job list for every key's short and long press, SK1 / SK2 / P1 / P2 / * / # alike.
+// 0 is the key's own built-in job (SK1 the mode button, P1 / P2 the squelch, * the A/B swap, # the scan).
+// Values 1..13 are the ones asked for, then the extras: the APRS beacon out, Weather, Scan (the # default as a
+// choice too), the jobs the old list had, and PTT B kept last
+static const ui_value_t v_keyact[] = { V_TEXT(VAL_DEFAULT), V_TEXT(VAL_MONITOR), V_TEXT(VAL_VFO_CHANNEL), V_TEXT(VAL_AB_SWAP), V_TEXT(VAL_DUAL_WATCH),
+	V_TEXT(VAL_PREV_ZONE), V_TEXT(VAL_NEXT_ZONE), V_TEXT(PREF_POWER), V_TEXT(VAL_KEY_LOCK), V_TEXT(VAL_TEXT_APP), V_TEXT(VAL_FM_RADIO),
+	V_TEXT(VAL_GPS_SWITCH), V_TEXT(VAL_APRS_SWITCH), V_TEXT(VAL_MODE_SWITCH), V_TEXT(VAL_APRS_BEACON), V_TEXT(VAL_WEATHER), V_TEXT(VAL_SCAN),
+	V_TEXT(VAL_FLASHLIGHT), V_TEXT(VAL_CALL_APP), V_TEXT(VAL_S_METER), V_TEXT(VAL_ROAM_NOW), V_TEXT(VAL_FIND_CHANNEL), V_TEXT(SETTINGS_QUICK), V_RAW("PTT B"),
+	V_TEXT(VAL_CH_EDIT) };	// 1.8.1zh: the channel edit joins the list (the # hold's picker offers the whole list)
+_Static_assert(sizeof v_keyact / sizeof v_keyact[0] - 1 == ACT_CHEDIT, "the channel edit is the last key job");
 const uint32_t callch_hz[] = { 441000000, 446075000, 446500000, 433450000 };
 static const ui_value_t v_apo[] = { V_TEXT(VAL_OFF), V_RAW("30 min"), V_RAW("1 h"), V_RAW("2 h"), V_RAW("4 h") };
 // Time zones by name, with daylight saving worked out from the date (US and European rules)
@@ -214,7 +217,7 @@ static setting_t settings[NSET] = {
 	[SET_BEEPLVL] = { TXT_PREF_BEEPLVL, IC_FM, C_PINK, 3, v_beeplvl, 0 },	// (GitHub bug 33)
 	[SET_BRIGHT] = { TXT_PREF_BRIGHT, IC_WEATHER, C_ORANGE, 4, v_bright, 0 },
 	[SET_DIM] = { TXT_PREF_DIM, IC_WEATHER, C_GRAY, 3, v_dimmode, 0 },
-	[SET_SK2] = { TXT_PREF_SK2, IC_RADIO, C_BLUE, 7, v_sk2, 0 },
+	[SET_SK2] = { TXT_PREF_SK2, IC_RADIO, C_BLUE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 10 },	// 1.8.1zh: the one job list everywhere (the radio was the SK2 default)
 	[SET_SCANALL] = { TXT_PREF_SCANALL, IC_SCAN, C_RED, 3, v_scanall, 0 },
 	[SET_PRIOW] = { TXT_PREF_PRIOW, IC_SCAN, C_ORANGE, 2, v_onoff, 0 },
 	[SET_SAVER] = { TXT_PREF_SAVER, IC_TOOLS, C_GREEN, 2, v_onoff, 0 },
@@ -224,11 +227,17 @@ static setting_t settings[NSET] = {
 	[SET_TRACK] = { TXT_PREF_TRACK, IC_GPS, C_BLUE, 5, v_track, 0 },
 	[SET_SATALARM] = { TXT_PREF_SATALARM, IC_SAT, C_ORANGE, 3, v_satalarm, 0 },
 	[SET_TALIAS] = { TXT_PREF_TALIAS, IC_CONTACTS, C_GREEN, 2, v_onoff, 0 },
-	[SET_SK1K] = { TXT_PREF_SK1K, IC_RADIO, C_BLUE, 17, v_keyact, 0 },
-	[SET_SK1L] = { TXT_PREF_SK1L, IC_RADIO, C_TEAL, (uint8_t)(sizeof v_holdb / sizeof v_holdb[0]), v_holdb, 0 },
-	[SET_SK2L] = { TXT_PREF_SK2L, IC_RADIO, C_TEAL, (uint8_t)(sizeof v_holdb / sizeof v_holdb[0]), v_holdb, 16 },	// (PR #153: Quick settings on a new radio)
-	[SET_P1L] = { TXT_PREF_P1L, IC_RADIO, C_PURPLE, 17, v_keyact, 0 },
-	[SET_P2L] = { TXT_PREF_P2L, IC_RADIO, C_PURPLE, 17, v_keyact, 0 },
+	[SET_SK1K] = { TXT_PREF_SK1K, IC_RADIO, C_BLUE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },
+	[SET_SK1L] = { TXT_PREF_SK1L, IC_RADIO, C_TEAL, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },
+	[SET_SK2L] = { TXT_PREF_SK2L, IC_RADIO, C_TEAL, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 22 },	// (PR #153: Quick settings on a new radio)
+	[SET_P1K] = { TXT_PREF_P1K, IC_RADIO, C_PURPLE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },	// 1.8.1zh: 0 keeps the squelch step
+	[SET_P1L] = { TXT_PREF_P1L, IC_RADIO, C_PURPLE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },
+	[SET_P2K] = { TXT_PREF_P2K, IC_RADIO, C_PURPLE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },
+	[SET_P2L] = { TXT_PREF_P2L, IC_RADIO, C_PURPLE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },
+	[SET_STARK] = { TXT_PREF_STARK, IC_DUAL, C_ORANGE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 3 },	// 1.8.1zh: * lets go to the A/B swap, as before
+	[SET_STARL] = { TXT_PREF_STARL, IC_DUAL, C_ORANGE, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 0 },	// 0: the hold is the monitor (or the channel's EDIT)
+	[SET_HASHK] = { TXT_PREF_HASHK, IC_SCAN, C_RED, (uint8_t)(sizeof v_keyact / sizeof v_keyact[0]), v_keyact, 16 },	// 1.8.1zh: # starts the scan, as before
+	// (SET_HASHL has no row of its own: the # hold opens the quick-action picker, so it can't be assigned)
 	[SET_TRIM] = { TXT_PREF_TRIM, IC_SCOPE, C_TEAL, 11, v_trim, 0 },
 	[SET_SHAREPOS] = { TXT_PREF_SHAREPOS, IC_GPS, C_GREEN, 2, v_onoff, 0 },
 	[SET_WIDERX] = { TXT_PREF_WIDERX, IC_SCOPE, C_PURPLE, 2, v_onoff, 0 },
@@ -246,7 +255,7 @@ static setting_t settings[NSET] = {
 	[SET_DTMFLEAD] = { TXT_PREF_DTMFLEAD, IC_FM, C_PINK, 6, v_dtmflead, 0 },	// the dialer's carrier before the first digit
 	[SET_APRSF] = { TXT_PREF_APRSF, IC_APRS, C_GREEN, 12, v_aprsf, 0 },	// 1.5.1 (#111): the twelfth is Custom
 	[SET_CBREG] = { TXT_PREF_CBREG, IC_RADIO, C_ORANGE, 5, v_cbreg, 0 },
-	[SET_ZWX] = { TXT_PREF_ZWX, IC_ZONES, C_TEAL, 2, v_showhide, 0 },
+	[SET_ZWX] = { TXT_PREF_ZWX, IC_ZONES, C_TEAL, 2, v_showhide, 1 },	// 1.8.1zh: the WaveX zone starts hidden (it comes back from the row)
 	[SET_ZOLD] = { TXT_PREF_ZOLD, IC_ZONES, C_GRAY, 2, v_showhide, 0 },
 	[SET_LED] = { TXT_PREF_LED, IC_WEATHER, C_GREEN, 4, v_led, 1 },
 	[SET_APATH] = { TXT_PREF_APATH, IC_APRS, C_GREEN, 5, v_apath, 0 },
@@ -282,11 +291,11 @@ _Static_assert(NSET <= 102, "no room for another Settings row: x[151..187] is fu
 // 1.5.1: the FM presets (fmpre.h) right after the rows, the weather codes after them (weather.inc: x[178..187]). Rows 65 and
 // up take x[151 + (row - 65)] and the last row (About) is never kept: a new row needs room found first
 _Static_assert(FMP_N == 8, "the FM app says 8 presets (full, two columns of four)");
-_Static_assert(SET_ABOUT == NSET - 4 && SET_BEEPLVL == NSET - 3 && SET_KISSF == NSET - 2 && SET_ZCARD == NSET - 1 && 86 + SET_ABOUT - 1 < FMP_AT, "no room for another Settings row: x[151..168] is full (x[169..177]: the FM presets); rows after About are kept in bits (slot)");
+_Static_assert(SET_ABOUT == NSET - 10 && SET_BEEPLVL == NSET - 9 && SET_KISSF == NSET - 8 && SET_ZCARD == NSET - 7 && SET_P1K == NSET - 6 && SET_HASHL == NSET - 1 && 86 + SET_ABOUT - 1 < FMP_AT, "no room for another Settings row: x[151..168] is full (x[169..177]: the FM presets); rows after About are kept in bits (slot)");
 _Static_assert(FMP_AT + FMP_BYTES <= 178, "the FM presets run into the weather codes");
 uint8_t zone_card = 1;
 static uint8_t beep_row, kiss_row, zcard_row;	// 1.6: Beep level is kept in x[45] bits 1-2 (no byte left for a row), 1.7 KISS on in bit 5: their slots are these stand-ins (settings_apply, settings_restore)
-uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// where row i is kept (x[64..121] are taken)
+uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i >= SET_P1K ? &saved.x[188 + i - SET_P1K] : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// 1.8.1zh: the six key-job rows at x[188..193] (x[194]: the APRS beacon's last mode); where row i is kept (x[64..121] are taken)
 // 1.5: the new features' few bytes, packed (saved.x has 41 left): x[41..50] and, from x[187] down, x[166..187]. The
 // Settings rows take x[156..] going up (row 70 on), so a list kept from the top meets them last. A field is n bits from
 // bit b of x[at] on (little-endian bit order)

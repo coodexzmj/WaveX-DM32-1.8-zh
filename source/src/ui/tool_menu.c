@@ -49,20 +49,22 @@ void tools_draw(void)
 }
 
 // ---- EA7JRS (Copyright (C) 2026 Manuel - EA7JRS): the DV home tile gathers the digital voice apps: P25 trunking,
-// the reflectors, WIRES-X rooms and the DMR check. Back from each goes back to DV, on its row ----
-static const struct { ui_text_id_t name, what; uint8_t app; } dv_apps[4] = {
+// the reflectors, WIRES-X rooms and the DMR check. Back from each goes back to DV, on its row.
+// 1.8.1zh (BI4BYF): Contacts joined the list (its tile left the apps grid), first on it now
+static const struct { ui_text_id_t name, what; uint8_t app; } dv_apps[5] = {
+	{ TXT_APP_CONTACTS, TXT_TOOLS_CONTACTS_DESC, A_CONTACTS },
 	{ TXT_TOOLS_P25, TXT_TOOLS_P25_DESC, A_P25 }, { TXT_TOOLS_REFLECTORS, TXT_TOOLS_REFLECTORS_DESC, A_GW },
 	{ TXT_TOOLS_WIRESX, TXT_TOOLS_WIRESX_DESC, A_WIRESX }, { TXT_TOOLS_DMR_CHECK, TXT_TOOLS_DMR_CHECK_DESC, A_DMRCHK } };
 static void dvapp_row(int i, char *a, char *b) { put_s(a, ui_tr(dv_apps[i].name)); put_s(b, ">"); }
 void dvapps_draw(void)
 {
-	if (ui_screen_list()->row != dvapp_row || ui_screen_list()->count != 4) list_set(ui_screen_list(), 4, 0, dvapp_row);
-	list_draw(ui_screen_list(), ui_tr(TXT_TOOLS_DV_TITLE), ui_tr(dv_apps[ui_screen_list()->selected < 4 ? ui_screen_list()->selected : 0].what));
+	if (ui_screen_list()->row != dvapp_row || ui_screen_list()->count != 5) list_set(ui_screen_list(), 5, 0, dvapp_row);
+	list_draw(ui_screen_list(), ui_tr(TXT_TOOLS_DV_TITLE), ui_tr(dv_apps[ui_screen_list()->selected < 5 ? ui_screen_list()->selected : 0].what));
 }
 void dvapps_back(int app)	// back from one of DV's apps: DV, on that app's row
 {
-	int i = 0; while (i < 3 && dv_apps[i].app != app) i++;
-	open_app(A_DV); list_set(ui_screen_list(), 4, i, dvapp_row); dvapps_draw();
+	int i = 0; while (i < 4 && dv_apps[i].app != app) i++;
+	open_app(A_DV); list_set(ui_screen_list(), 5, i, dvapp_row); dvapps_draw();
 }
 // ---- EA7JRS (Copyright (C) 2026 Manuel - EA7JRS, PR #123): IMAGES, a home tile (the SSTV tile's place) with SSTV
 // (receive and send) and SSDV (FSK packet images, out of Tools); Back from either comes back here, on its row ----
@@ -85,8 +87,8 @@ void images_key(int k)
 
 void dvapps_key(int k)
 {
-	if (k == K_UP || k == K_DOWN) { if (list_key(ui_screen_list(), k)) list_hint(ui_screen_list(), ui_tr(dv_apps[ui_screen_list()->selected < 4 ? ui_screen_list()->selected : 0].what)); return; }	// (only the rows and the line under them)
-	if (k == K_OK || (k >= K_1 && k <= K_4)) { int i = k == K_OK ? ui_screen_list()->selected : k - K_1; if (i < 4) open_app(dv_apps[i].app); }
+	if (k == K_UP || k == K_DOWN) { if (list_key(ui_screen_list(), k)) list_hint(ui_screen_list(), ui_tr(dv_apps[ui_screen_list()->selected < 5 ? ui_screen_list()->selected : 0].what)); return; }	// (only the rows and the line under them)
+	if (k == K_OK || (k >= K_1 && k <= K_5)) { int i = k == K_OK ? ui_screen_list()->selected : k - K_1; if (i < 5) open_app(dv_apps[i].app); }
 }
 
 void tools_key(int k)
@@ -126,5 +128,24 @@ void tools_key(int k)
 		else ui_toast(ui_tr(TXT_TOOLS_MEM_FULL));
 		return;
 	}
+	}
+}
+
+// ---- 1.8.1zh (BI4BYF): the # hold's quick-action picker. The whole key-job list (Settings > Keys), a row each:
+// OK runs the job and leaves, Back leaves without running anything. The # hold is not assignable any more (Settings
+// has no "# held" row), so the picker is the way to reach any job straight away
+static void qa_row(int i, char *a, char *b) { put_s(a, ui_setting_value(SET_SK1K, i + 1)); put_s(b, ">"); }
+void qa_list(void) { list_set(ui_screen_list(), ACT_CHEDIT, 0, qa_row); }	// rows 1..ACT_CHEDIT (0 is the key's own job, no row of it)
+void qa_draw(void)
+{
+	if (ui_screen_list()->row != qa_row || ui_screen_list()->count != ACT_CHEDIT) list_set(ui_screen_list(), ACT_CHEDIT, 0, qa_row);
+	list_draw(ui_screen_list(), ui_tr(TXT_QA_TITLE), ui_tr(TXT_QA_KEYS));
+}
+void qa_key(int k)
+{
+	if (k == K_UP || k == K_DOWN) { if (list_key(ui_screen_list(), k)) list_hint(ui_screen_list(), ui_tr(TXT_QA_KEYS)); return; }
+	if (k == K_OK) {
+		int i = ui_screen_list()->selected;
+		if (i < ACT_CHEDIT) { int a = i + 1; ui_open_home(); ui_key_job(a); }	// home first, then the job runs there
 	}
 }

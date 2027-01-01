@@ -37,7 +37,7 @@ void gps_draw_part(int full)
 {
 	char t[80], *p;
 	if (gps_page) { nav_draw(full); return; }
-	if (full) app_title("GPS");
+	if (full) app_title(ui_tr(TXT_NAV_GPS_TITLE));	// 1.8.1zh: the title was the bare "GPS"
 	// sky: rings for 0, 30 and 60 degrees of elevation, north up. Issue #74: drawn again only when a satellite moves, comes
 	// or goes (it is made of filled circles, so each drawing blinks); the same for the signal bars and the legend below
 	static uint32_t sky_seen, bars_seen; static int16_t legend_seen = -1;

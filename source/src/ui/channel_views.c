@@ -17,6 +17,7 @@
 #include "name_entry.h"
 #include "preferences.h"
 #include "radio.h"
+#include "radio_views.h"	// 1.8.1zh: the dual watch row (dual_set, radio_dual_on)
 #include "rf.h"
 #include "route.h"
 #include "settings.h"
@@ -149,10 +150,10 @@ void zones_open(void) { zmap_build(); zdel_z = -1; zones_list_set(zmap_pos(radio
 #include "dstar_refl.h"
 #include "m17_refl.h"
 
-enum { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_WIDE, EF_RXT, EF_TXT, EF_TG, EF_CC, EF_TS, EF_GRP, EF_RXG, EF_SQ, EF_POW, EF_SCAN,
+enum { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_WIDE, EF_RXT, EF_TXT, EF_TG, EF_CC, EF_TS, EF_GRP, EF_RXG, EF_SQ, EF_POW, EF_SCAN,
 	EF_ID, EF_NAC, EF_TNAC, EF_SEL, EF_RAN, EF_TRAN, EF_DCC, EF_DGTX, EF_DGRX, EF_ROOM,
 	EF_CAN, EF_CANONLY, EF_M17TO, EF_M17REF, EF_M17MOD, EF_DSROUTE, EF_DSRPT, EF_DSUR, EF_DSREF, EF_DSNUM, EF_DSMOD, EF_YSFVW, EF_TRUNK, EF_N };
-static const ui_text_id_t ef_label[EF_N] = { TXT_UI_NAME, TXT_PREF_RTONE, TXT_PREF_TONE, TXT_PREF_MODE, TXT_CH_WIDTH, TXT_CH_RX_TONE, TXT_CH_TX_TONE, TXT_PREF_TG, TXT_PREF_CC,
+static const ui_text_id_t ef_label[EF_N] = { TXT_VAL_DUAL_WATCH, TXT_UI_NAME, TXT_PREF_RTONE, TXT_PREF_TONE, TXT_PREF_MODE, TXT_CH_WIDTH, TXT_CH_RX_TONE, TXT_CH_TX_TONE, TXT_PREF_TG, TXT_PREF_CC,
 	TXT_PREF_TS, TXT_UI_CALL_LABEL, TXT_CH_RX_LIST, TXT_PREF_SQ, TXT_CH_POWER, TXT_VAL_SCAN,
 	TXT_CH_MY_ID, TXT_CT_TECH_NAC, TXT_CT_TECH_TX_NAC, TXT_CH_HEAR, TXT_CT_TECH_RAN, TXT_CT_TECH_TX_RAN, TXT_PREF_CC, TXT_CT_TECH_DG_ID_TX, TXT_CT_TECH_DG_ID_RX, TXT_CH_ROOM,
 	TXT_CT_TECH_CAN, TXT_CH_HEAR, TXT_QV_TALK_TO, TXT_CH_REFLECTOR, TXT_CH_MODULE, TXT_CH_ROUTE, TXT_QV_REPEATER, TXT_CH_UR, TXT_CH_REFLECTOR, TXT_CH_REF_NUMBER, TXT_CH_REF_MODULE, TXT_UI_VOICE, TXT_TRUNK };
@@ -181,15 +182,15 @@ static uint16_t tone_step(uint16_t t, int dir)	// Off, the 50 CTCSS tones, then 
 
 // ---- the rows of each mode ----
 #define END 0xFF
-static const uint8_t er_fm[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_WIDE, EF_RXT, EF_TXT, EF_SQ, EF_POW, EF_SCAN, END };
-static const uint8_t er_rx[] = { EF_NAME, EF_RX, EF_MODE, EF_WIDE, EF_SQ, EF_SCAN, END };	// AM, SSB: receive only
-static const uint8_t er_dmr[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_CC, EF_TS, EF_TG, EF_GRP, EF_RXG, EF_ID, EF_POW, EF_SCAN, END };
-static const uint8_t er_p25[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_NAC, EF_TNAC, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_TRUNK, EF_ID, EF_POW, EF_SCAN, END };
-static const uint8_t er_nxdn[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_RAN, EF_TRAN, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_ID, EF_POW, EF_SCAN, END };
-static const uint8_t er_dpmr[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_DCC, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_ID, EF_POW, EF_SCAN, END };
-static const uint8_t er_ysf[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_YSFVW, EF_DGTX, EF_DGRX, EF_ROOM, EF_POW, EF_SCAN, END };	// 1.7: Voice DN / VW
-static const uint8_t er_m17[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_CAN, EF_CANONLY, EF_M17TO, EF_M17REF, EF_M17MOD, EF_POW, EF_SCAN, END };
-static const uint8_t er_ds[] = { EF_NAME, EF_RX, EF_TX, EF_MODE, EF_DSROUTE, EF_DSRPT, EF_DSUR, EF_DSREF, EF_DSNUM, EF_DSMOD, EF_POW, EF_SCAN, END };
+static const uint8_t er_fm[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_WIDE, EF_RXT, EF_TXT, EF_SQ, EF_POW, EF_SCAN, END };
+static const uint8_t er_rx[] = { EF_DUAL, EF_NAME, EF_RX, EF_MODE, EF_WIDE, EF_SQ, EF_SCAN, END };	// AM, SSB: receive only
+static const uint8_t er_dmr[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_CC, EF_TS, EF_TG, EF_GRP, EF_RXG, EF_ID, EF_POW, EF_SCAN, END };
+static const uint8_t er_p25[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_NAC, EF_TNAC, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_TRUNK, EF_ID, EF_POW, EF_SCAN, END };
+static const uint8_t er_nxdn[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_RAN, EF_TRAN, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_ID, EF_POW, EF_SCAN, END };
+static const uint8_t er_dpmr[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_DCC, EF_TG, EF_GRP, EF_RXG, EF_SEL, EF_ID, EF_POW, EF_SCAN, END };
+static const uint8_t er_ysf[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_YSFVW, EF_DGTX, EF_DGRX, EF_ROOM, EF_POW, EF_SCAN, END };	// 1.7: Voice DN / VW
+static const uint8_t er_m17[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_CAN, EF_CANONLY, EF_M17TO, EF_M17REF, EF_M17MOD, EF_POW, EF_SCAN, END };
+static const uint8_t er_ds[] = { EF_DUAL, EF_NAME, EF_RX, EF_TX, EF_MODE, EF_DSROUTE, EF_DSRPT, EF_DSUR, EF_DSREF, EF_DSNUM, EF_DSMOD, EF_POW, EF_SCAN, END };
 static int ed_shown(int f)	// a row that only matters with another's value
 {
 	char nm[8];
@@ -238,6 +239,7 @@ static void ed_row(int i, char *a, char *b)
 	char nm[8]; int v;
 	if (f == EF_ID && m == CHM_DPMR && chm_own_id(&ed_c)) { dpmr_id_put(b, chm_own_id(&ed_c)); return; }	// 1.7: 7 digits, as a dPMR radio shows it (0000042)
 	switch (f) {
+	case EF_DUAL: put_s(b, radio_dual_on() ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF)); break;	// 1.8.1zh: dual watch above the name
 	case EF_NAME: put_s(b, ed_c.name); break;
 	case EF_RX: put_freq(b, ed_c.rx, ed_dec(ed_c.rx)); break;
 	case EF_TX: if (!ed_c.tx) put_s(b, ui_tr(TXT_CH_RX_ONLY)); else if (ed_c.tx == ed_c.rx) put_s(b, ui_tr(TXT_CH_SAME)); else put_freq(b, ed_c.tx, ed_dec(ed_c.tx)); break;
@@ -391,6 +393,7 @@ static void ed_change(int f, int dir)	// OK (dir 1) and P1 / P2 on a row that st
 {
 	int v; char nm[8], md;
 	switch (f) {
+	case EF_DUAL: dual_set(!radio_dual_on()); return;	// 1.8.1zh: the radio-wide dual watch, on the row
 	case EF_MODE: { int i = 0, cur = ed_mode_of(&ed_c); for (int m = 0; m < ED_NMODES; m++) if (ed_modes[m] == cur) i = m;
 		ed_mode_set(ed_modes[(i + dir + ED_NMODES) % ED_NMODES]); return; }
 	case EF_RXG: ed_c.rxg = (uint8_t)((ed_c.rxg + dir + CH_RXG + 1) % (CH_RXG + 1)); break;	// 1.1.3

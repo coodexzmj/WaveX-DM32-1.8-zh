@@ -8,6 +8,9 @@ void tools_key(int key);
 void dvapps_draw(void);
 void dvapps_key(int key);
 void dvapps_back(int app);
+void qa_list(void);		// 1.8.1zh: the # hold's quick-action picker (the key-job list, a row each)
+void qa_draw(void);
+void qa_key(int key);
 void images_draw(void);
 void images_key(int key);
 void images_back(int app);

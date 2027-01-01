@@ -118,7 +118,11 @@ static void ab_swap(void)
 	ui_open_home();
 	ui_toast(side_b_now() ? ui_tr(TXT_DUAL_SWAP_B) : ui_tr(TXT_DUAL_SWAP_A));
 }
-// * on the home screen: a press swaps A and B (on release), a hold (0.8 s) is the monitor, as before
+// * on the home screen: a press swaps A and B (on release), a hold (0.8 s) is the monitor, as before.
+// 1.8.1zh: the press and the hold have their own Settings > Keys jobs (0 keeps these); a job for the hold is
+// waited for in core.c's keys11, so this only sees the hold when it is still the monitor's or the EDIT's.
+// The first 120 ms after the arm ignore a released (or bouncing) key: the monitor and the EDIT came up at
+// random (the key scan sees a released * mid-hold now and then), and a release that fast was never a press
 static int star_wait, star_fired;
 void dual_star_tick(uint32_t ms, int held_key)
 {
@@ -133,9 +137,11 @@ void dual_star_tick(uint32_t ms, int held_key)
 		}
 		return;
 	}
+	if (t < 120) return;			// 1.8.1zh: a bounce or a mistimed release: still holding, as the key scan says
 	star_wait = 0;
-	if (!star_fired) ab_swap();
+	if (!star_fired) { int a = ui_setting(SET_STARK)->v; if (a) ui_key_job(a); else ab_swap(); }
 }
+void ab_swap_key(void) { ab_swap(); }	// 1.8.1zh: the key jobs' A/B swap
 
 // ---- dual watch ----
 // 1.3 (GitHub #30): the side watched is the home screen's other side (the one * swaps to: any channel of any zone, or

@@ -64,6 +64,8 @@ int ui_boot_sound(void);
 int ui_sleep_due(void);
 int ui_watchdog_on(void);
 void ui_toast(const char *s);
+void ui_key_job(int action);	// 1.8.1zh: a key's chosen job (Settings > Keys) run from another module
+void qa_list(void);		// 1.8.1zh: the # hold's quick-action picker (tool_menu.c)
 int ui_zone_shown(int z);		// 1.4.1: the ZONES app lists zone z
 void ui_pc_note(const char *what, uint32_t done, uint32_t total, int fin);	// 1.3.1: the PC's work over the cable, on the screen
 int ui_pc_active(void);		// 1.1: Settings > Watchdog		// 1.1: the sleep timer has run out
