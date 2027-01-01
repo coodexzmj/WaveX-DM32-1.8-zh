@@ -81,4 +81,5 @@ void msgkeep_flush(void)
 	msgkeep_tick(0);
 	if (ib_dirty) save_ib();
 	if (pg_dirty) save_pg();
+	{ extern void aprs_journal_flush(void); aprs_journal_flush(); }	// 1.8zh: the heard stations' journal too
 }

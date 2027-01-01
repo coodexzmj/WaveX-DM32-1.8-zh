@@ -19,15 +19,15 @@ SIZE="${CC%gcc*}size"
 echo "cc: $CC"
 "$CC" --version 2>/dev/null | head -1
 
-cd "$BASE"
-CFLAGS="-mcpu=ck803s -Os -g -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -std=gnu11 -Isrc"
+cd "$PWD/src"
+CFLAGS="-mcpu=ck803s -Os -g -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -DZH_DEFAULT -Wall -Wextra -Wno-unused-parameter -ffreestanding -fno-builtin -std=gnu11 -Isrc"
 LDFLAGS="-nostdlib -nostartfiles -Wl,--gc-sections -Wl,-Map=build/wavex-dm32.map -T src/link.ld"
 
 mkdir -p build
 cat src/imbe/*.c > build/imbe_all.c
 "$CC" -mcpu=ck803s -O2 -ffreestanding -std=gnu11 -w -Isrc/imbe -c -o build/imbe.o build/imbe_all.c
 
-SRC=$(python "$BASE/mk_src_v18.py")
+SRC=$(python "$BASE/../work/mk_src_v18.py")
 [ -n "$SRC" ] || { echo 'no SRC in Makefile' >&2; exit 1; }
 if [ -z "${NOZH:-}" ]; then echo "$SRC" | grep -q 'src/zh.c' || SRC=$(echo "$SRC" | sed 's#src/gfx.c#src/gfx.c src/zh.c#'); fi
 echo "compiling $(echo $SRC | wc -w) files"

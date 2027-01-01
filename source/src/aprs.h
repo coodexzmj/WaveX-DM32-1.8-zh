@@ -13,7 +13,7 @@
 
 // ---- the stations heard ----
 #define NSTATIONS 16
-enum { ST_MSG = 1, ST_OBJ = 2, ST_EMERG = 4, ST_WX = 8, ST_KILLED = 16, ST_DIGI = 32 };
+enum { ST_MSG = 1, ST_OBJ = 2, ST_EMERG = 4, ST_WX = 8, ST_KILLED = 16, ST_DIGI = 32, ST_LOCAL_TEXT = 64 /* comment synthesized locally */ };
 typedef struct {
 	char call[10];		// the call, or an object's or item's name
 	char via[10];		// the digipeater it came through ("" heard direct)
@@ -45,6 +45,8 @@ extern int nstations;
 void aprs_station_del(int i);
 extern uint32_t aprs_frames, aprs_bad;	// frames decoded; (kept for Radio check)
 int aprs_new(void);			// stations changed since the last call
+void aprs_journal_tick(uint32_t ms);	// 1.8zh: the heard stations' journal (64 kept over power off), saved a minute after a change
+void aprs_journal_flush(void);		// at power off (msgkeep_flush calls it)
 
 // ---- messages ----
 #define NMSGS 10

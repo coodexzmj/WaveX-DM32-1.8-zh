@@ -9,7 +9,7 @@ DEMO_PORT ?= 8766
 CC      = $(TC)gcc
 OBJCOPY = $(TC)objcopy
 SIZE    = $(TC)size
-UI_SRC  = src/ui/app_views.c src/ui/aprs_app.c src/ui/assets.c src/ui/chrome.c src/ui/clock.c src/ui/core.c src/ui/diagnostics.c src/ui/draw.c src/ui/fm.c src/ui/format.c \
+UI_SRC  = src/ui/language.c src/ui/app_views.c src/ui/aprs_app.c src/ui/assets.c src/ui/chrome.c src/ui/clock.c src/ui/core.c src/ui/diagnostics.c src/ui/draw.c src/ui/fm.c src/ui/format.c \
           src/ui/games.c src/ui/home.c src/ui/launcher.c src/ui/list.c src/ui/monitors.c src/ui/morse.c src/ui/navigation.c src/ui/overlay.c src/ui/pc_progress.c \
           src/ui/pin.c src/ui/preferences.c src/ui/receiver_tools.c src/ui/settings_view.c src/ui/ssdv_app.c src/ui/sweep_tools.c src/ui/tick.c src/ui/weather_view.c \
           src/ui/tool_menu.c src/ui/utility_tools.c src/ui/signal_meters.c src/ui/wiresx_view.c src/ui/navigation_tools.c src/ui/morse_view.c \
@@ -47,7 +47,7 @@ build/fast/%.o: src/%.c src/*.h | build
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -O2 -fno-tree-loop-distribute-patterns -Wno-maybe-uninitialized -c -o $@ $<
 
-build/wavex-dm32.elf: $(filter-out $(FAST),$(SRC)) $(FASTOBJ) build/imbe.o $(wildcard src/*.h src/*.inc src/ui/*.h) | build
+build/wavex-dm32.elf: $(filter-out $(FAST),$(SRC)) $(FASTOBJ) build/imbe.o $(wildcard src/*.h src/*.inc src/ui/*.h src/ui/languages/*.inc) | build
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(filter-out $(FAST),$(SRC)) $(FASTOBJ) build/imbe.o -lgcc
 	$(SIZE) $@
 
@@ -219,7 +219,7 @@ build:
 
 clean:
 	rm -rf build
-.PHONY: all sim test wasm demo asan clean tnccd ui-sources
+.PHONY: all sim test wasm demo asan clean tnccd ui-sources localization-test localization-test
 
 # the whole interface under the sanitizers, in full (a few minutes); "make test" runs the short form
 asan:

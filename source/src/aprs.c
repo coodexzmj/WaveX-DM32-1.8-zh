@@ -147,6 +147,109 @@ static void msgs_save(void)
 }
 static void msgs_changed(void) { msgs_dirty = 1; msgs_wait = 0; }
 
+// ---- 1.8zh (BI4BYF): the stations heard kept over power off: a journal of the last 64 in flash ----
+// RAM is short: the on-screen list stays its 16 stations. The journal keeps 64 compact records (call, digipeater,
+// comment up to 16, position, course, speed, altitude, the symbol, the time; no device, no humidity/wind/telemetry).
+// Each save merges the list as it is now with the journal's older records (every station once), the ones beyond 64
+// falling off the end. Written a minute after a change and at power off; read back into the list at power on.
+#define ST_MAGIC 0x5758534Au	// "WXSJ"
+#define ST_NJ 64
+typedef struct {			// 60 bytes: the fields of station_t worth keeping, no pointers
+	char call[10], via[10], text[16];
+	int32_t lat_e5, lon_e5;
+	int16_t alt, course, speed, up_min, count;
+	uint8_t hour, minute, kind, flags;
+	char sym_t, sym_c;
+} stlog_rec_t;
+typedef struct { uint32_t magic; uint16_t seq; uint8_t n, pad; uint32_t check; } stlog_hdr_t;	// 12 bytes
+_Static_assert(sizeof(stlog_rec_t) == 60 && 12 + ST_NJ * sizeof(stlog_rec_t) <= 4096, "the journal fits one sector");
+static int stlog_dirty; static uint32_t stlog_wait;
+static uint32_t stlog_sum;			// the records' checksum as they are written
+static uint8_t stlog_nout; static uint32_t stlog_dst;
+static void stlog_hash(const stlog_rec_t *r)
+{
+	const uint8_t *p = (const uint8_t *)r;
+	for (uint32_t i = 0; i < sizeof *r; i++) stlog_sum = (stlog_sum ^ p[i]) * 16777619u;
+}
+static void stlog_put(const stlog_rec_t *r)
+{
+	if (stlog_nout >= ST_NJ) return;
+	if (!flash_program(stlog_dst + 12 + (uint32_t)stlog_nout * sizeof(stlog_rec_t), r, sizeof(stlog_rec_t))) stlog_dirty = 1;
+	stlog_hash(r);
+	stlog_nout++;
+}
+static int stlog_ok(uint32_t addr, stlog_hdr_t *h)	// the header, then the checksum over its records
+{
+	uint32_t sum = 2166136261u;
+	for (uint32_t i = 0; i < h->n; i++) {
+		uint8_t b[sizeof(stlog_rec_t)];
+		if (!flash_read(addr + 12 + i * sizeof(stlog_rec_t), b, sizeof b)) return 0;
+		for (uint32_t k = 0; k < sizeof b; k++) sum = (sum ^ b[k]) * 16777619u;
+	}
+	return sum == h->check;
+}
+static void stlog_rec_from(const station_t *s, stlog_rec_t *r)
+{
+	memset(r, 0, sizeof *r);
+	strcpy(r->call, s->call); strcpy(r->via, s->via);
+	for (int i = 0; i < 15 && s->text[i]; i++) r->text[i] = s->text[i];
+	r->lat_e5 = s->lat_e5; r->lon_e5 = s->lon_e5; r->alt = s->alt; r->course = s->course; r->speed = s->speed;
+	r->up_min = s->up_min; r->count = s->count; r->hour = s->hour; r->minute = s->minute;
+	r->kind = s->kind; r->flags = s->flags; r->sym_t = s->sym_t; r->sym_c = s->sym_c;
+}
+static void stlog_save(void)
+{
+	uint32_t src = stlog_dst == FLASH_STLOG ? FLASH_STLOG2 : FLASH_STLOG;
+	stlog_hdr_t oh;
+	int have = flash_read(src, &oh, sizeof oh) && oh.magic == ST_MAGIC && oh.n <= ST_NJ && stlog_ok(src, &oh);
+	if (!flash_erase(stlog_dst)) { stlog_wait = 0; return; }	// the chip didn't take it: another minute
+	stlog_sum = 2166136261u; stlog_nout = 0;
+	for (int i = 0; i < nstations && stlog_nout < ST_NJ; i++) {	// the list now, newest first
+		stlog_rec_t r;
+		stlog_rec_from(&stations[i], &r);
+		stlog_put(&r);
+	}
+	if (have) for (uint32_t i = 0; i < oh.n && stlog_nout < ST_NJ; i++) {	// then the journal's older ones
+		stlog_rec_t r;
+		if (!flash_read(src + 12 + i * sizeof(stlog_rec_t), &r, sizeof r)) break;
+		int mine = 0;
+		for (int k = 0; k < nstations && !mine; k++) mine = !strcmp(stations[k].call, r.call);
+		if (!mine) stlog_put(&r);				// (the list's version of it was already put)
+	}
+	stlog_hdr_t nh = { ST_MAGIC, (uint16_t)((have ? oh.seq : 0) + 1), stlog_nout, 0, stlog_sum };
+	if (!flash_program(stlog_dst, &nh, sizeof nh)) stlog_dirty = 1;
+	stlog_dst = stlog_dst == FLASH_STLOG ? FLASH_STLOG2 : FLASH_STLOG;	// the copies take turns, as the messages do
+	stlog_wait = 0;
+}
+void aprs_journal_flush(void) { if (stlog_dirty) stlog_save(); if (!stlog_dirty) stlog_wait = 0; }
+void aprs_journal_tick(uint32_t ms) { if (stlog_dirty && (stlog_wait += ms) >= 60000) stlog_save(); }
+static void stlog_load(void)
+{
+	stlog_hdr_t ha, hb;
+	uint32_t a = 0, b = 0;
+	stlog_dst = FLASH_STLOG;					// (until a copy is found; the next save takes the other one)
+	if (flash_read(FLASH_STLOG, &ha, sizeof ha) && ha.magic == ST_MAGIC && ha.n <= ST_NJ && stlog_ok(FLASH_STLOG, &ha)) a = ha.seq;
+	if (flash_read(FLASH_STLOG2, &hb, sizeof hb) && hb.magic == ST_MAGIC && hb.n <= ST_NJ && stlog_ok(FLASH_STLOG2, &hb)) b = hb.seq;
+	if (!a && !b) return;
+	uint32_t addr = b >= a ? FLASH_STLOG2 : FLASH_STLOG;
+	stlog_hdr_t *h = addr == FLASH_STLOG ? &ha : &hb;
+	int n = h->n < NSTATIONS ? h->n : NSTATIONS;
+	for (int i = 0; i < n; i++) {
+		stlog_rec_t r;
+		if (!flash_read(addr + 12 + (uint32_t)i * sizeof(stlog_rec_t), &r, sizeof r)) break;
+		station_t *s = &stations[i];
+		memset(s, 0, sizeof *s);
+		strcpy(s->call, r.call); strcpy(s->via, r.via); strcpy(s->text, r.text);
+		s->lat_e5 = r.lat_e5; s->lon_e5 = r.lon_e5; s->alt = r.alt; s->course = r.course; s->speed = r.speed;
+		s->up_min = r.up_min; s->count = r.count; s->hour = r.hour; s->minute = r.minute;
+		s->kind = r.kind; s->flags = r.flags; s->sym_t = r.sym_t; s->sym_c = r.sym_c;
+		s->wx_temp = APRS_NOTEMP; s->wx_hum = -1; s->wx_dir = -1; s->wx_wind = s->wx_gust = s->wx_rain = 255;
+	}
+	if (n > nstations) nstations = n;
+	stlog_dst = addr == FLASH_STLOG ? FLASH_STLOG2 : FLASH_STLOG;	// the next save takes the other copy
+	stlog_dirty = 0; stlog_wait = 0;
+}
+
 // ---- small things ----
 static uint32_t now_ms, rnd_s = 0x2545F491u;
 static uint32_t rnd(uint32_t n) { rnd_s ^= rnd_s << 13; rnd_s ^= rnd_s >> 17; rnd_s ^= rnd_s << 5; return n ? rnd_s % n : 0; }
@@ -276,6 +379,7 @@ static station_t *st_get(const char *key)
 	strcpy(s->call, key);
 	s->lat_e5 = s->lon_e5 = 0x7FFFFFFF; s->alt = -32768; s->course = s->speed = -1; s->wx_temp = APRS_NOTEMP; s->wx_hum = -1; s->wx_dir = -1; s->wx_wind = s->wx_gust = s->wx_rain = 255; s->wx_press = 0;
 	if (nstations < NSTATIONS) nstations++;
+	stlog_dirty = 1; stlog_wait = 0;	// a station joined: the journal gets it (a minute later)
 	return s;
 }
 // EA7JRS: drop a station from the heard list (its card, key 9)
@@ -285,6 +389,7 @@ void aprs_station_del(int i)
 	memmove(&stations[i], &stations[i + 1], sizeof stations[0] * (size_t)(nstations - 1 - i));
 	nstations--;
 	changed = 1;
+	stlog_dirty = 1; stlog_wait = 0;	// and out of the journal, at its next save
 }
 // EA7JRS (Copyright (C) 2026 Manuel - EA7JRS): an M17 radio's position (its LSF's GNSS META): on the list as a station
 // heard by M17, and for the group watch, as an APRS beacon would be. The symbol by its station type (a house fixed, a
@@ -301,6 +406,7 @@ void aprs_heard_m17(const char *call, int32_t lat_e5, int32_t lon_e5, int type, 
 	s->lat_e5 = lat_e5; s->lon_e5 = lon_e5; s->course = (int16_t)course; s->speed = (int16_t)speed_kmh; s->alt = (int16_t)alt_m;
 	s->sym_t = '/'; s->sym_c = type == 0 ? '-' : type == 1 ? '>' : '[';
 	const char *w = text && text[0] ? text : type == 1 ? "M17 mobile" : type == 0 ? "M17 fixed" : "M17 GNSS";
+	if (text && text[0]) s->flags &= (uint8_t)~ST_LOCAL_TEXT; else s->flags |= ST_LOCAL_TEXT;
 	strncpy(s->text, w, sizeof s->text - 1); s->text[sizeof s->text - 1] = 0;
 	changed = 1;
 	team_heard(k);
@@ -330,6 +436,8 @@ static void st_update(const aprs_pkt_t *p, int kind)
 	if (p->type == AP_MICE && p->mice == MICE_EMERG) t = "EMERGENCY";
 	if (t[0] && p->type != AP_MSG && p->type != AP_ACK && p->type != AP_REJ && p->type != AP_QUERY && p->type != AP_TELEM && p->type != AP_BULLETIN) {
 		strncpy(s->text, t, sizeof s->text - 1); s->text[sizeof s->text - 1] = 0;
+		if (p->type == AP_MICE && (!p->text[0] || p->mice == MICE_EMERG)) s->flags |= ST_LOCAL_TEXT;
+		else s->flags &= (uint8_t)~ST_LOCAL_TEXT;
 	}
 	changed = 1;
 }
@@ -506,7 +614,7 @@ void aprs_heard_c4fm(const char *call, int32_t lat_e5, int32_t lon_e5, const cha
 	if (!n) return;
 	station_t *s = st_get(k);
 	s->count++; hhmm(&s->hour, &s->minute); s->up_min = aprs_now_min(); s->kind = RXK_C4FM;
-	s->via[0] = 0; s->flags &= (uint8_t)~(ST_DIGI | ST_EMERG);
+	s->via[0] = 0; s->flags &= (uint8_t)~(ST_DIGI | ST_EMERG | ST_LOCAL_TEXT);
 	s->lat_e5 = lat_e5; s->lon_e5 = lon_e5; s->course = s->speed = -1; s->alt = -32768;
 	s->sym_t = '/';
 	s->sym_c = !radio ? '[' : radio[1] == 'T' && radio[2] == 'M' ? '>' : radio[0] == 'D' ? 'r' : !strcmp(radio, "FT-991A") ? '-' : '[';
@@ -521,6 +629,7 @@ void aprs_init(void)
 {
 	cfg_load();
 	msgs_load();
+	stlog_load();			// 1.8zh: the stations heard last time, the newest 16 of the journal's 64 back on the list
 	afsk_init(on_frame);
 	rnd_s ^= board_ticks();
 }
@@ -704,6 +813,7 @@ static void beacon_timers(uint32_t ms)
 void aprs_tick(uint32_t ms)
 {
 	now_ms += ms;
+	aprs_journal_tick(ms);		// 1.8zh: the heard stations' journal, written a minute after it changed
 	if ((team_ms += ms) >= 1000) { team_ms -= 1000; team_second(); }
 	if (emerg_on && emerg_left_ms) { if (emerg_left_ms > ms) emerg_left_ms -= ms; else { aprs_emergency(0); changed = 1; } }	// a timed emergency ends	// (a time heard long ago no longer counts)
 	if (cfg_dirty && (cfg_wait += ms) > 3000) { cfg_dirty = 0; cfg_save(); }

@@ -1,6 +1,1 @@
-0ef8e4741df6aa5f2ed9206c6a27d218d9e61cdd477d49323768656a57383718 *firmware/WaveX-DM32-1.8-中文版全量刷机页.html
-f442c328ed41b579afc556c9f85c24a53829a97c544ab4cefd76de80ac3a649c *firmware/WaveX-DM32-1.8-中文版刷机页.html
-c9c7a2ae33c48c6f883d3c4332b1311063764886db2b618095c0e358de54020b *firmware/WaveX-DM32-1.8-中文版简易刷机页.html
-676107a8b7de1c87aa496186f4bb33b4ed400213d3bde549779c56b14260202d *firmware/WaveX-DM32-1.8-汉化预览.html
-3badc57d302db91da106979ff9d4dec0c002c8a70d9dd395ba3b625a5dc1fc74 *firmware/wavex-dm32-1.8-zh-baofeng.bin
-83b2bf2d2bd7612f7074a07ecc972592a4dd515f25b8053bfba757734be1e087 *firmware/wavex-dm32-1.8-zh.bin
+fab86656234aa425225108d9ef66691cdfaff5da57310111b0cc0fb2c66c2b9f  WaveX-DM32-1.8-中文版模块刷机页.html

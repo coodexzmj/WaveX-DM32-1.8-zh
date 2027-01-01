@@ -16,5 +16,6 @@ void find_key(int key);
 int find_back(void);
 void ched_draw(void);
 void ched_key(int key);
+int ched_open_current(void);	// 1.8zh: hold * on the home screen in channel mode: edit the channel in use (1 opened)
 void channel_delete_elapsed(uint32_t ms);
 void channel_name_elapsed(uint32_t ms);

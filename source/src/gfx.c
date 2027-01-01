@@ -229,23 +229,90 @@ void gfx_tile(int x, int y, int w, int h, int r, int t, color_t c, color_t fill,
 	}
 }
 
-static const glyph_t *find(const font_t *f, char ch)
+static uint32_t __attribute__((unused)) utf8_next(const char **s)
 {
-	for (int i = 0; i < f->n; i++)
-		if (f->g[i].ch == (uint8_t)ch) return &f->g[i];
-	return f->n ? &f->g[0] : 0;
+    const uint8_t *p = (const uint8_t *)*s;
+    uint32_t cp = *p++;
+    uint32_t min;
+    unsigned extra;
+
+    *s = (const char *)p;
+
+    if (cp < 0x80)
+        return cp;
+
+    if ((cp & 0xE0) == 0xC0) {
+        cp &= 0x1F;
+        extra = 1;
+        min = 0x80;
+    } else if ((cp & 0xF0) == 0xE0) {
+        cp &= 0x0F;
+        extra = 2;
+        min = 0x800;
+    } else if ((cp & 0xF8) == 0xF0) {
+        cp &= 0x07;
+        extra = 3;
+        min = 0x10000;
+    } else {
+        return '?';
+    }
+
+    for (unsigned i = 0; i < extra; i++) {
+        if ((p[i] & 0xC0) != 0x80)
+            return '?';
+
+        cp = (cp << 6) | (p[i] & 0x3F);
+    }
+
+    if (cp < min || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF))
+        return '?';
+
+    *s = (const char *)(p + extra);
+    return cp;
+}
+
+static const glyph_t *find(const font_t *f, uint32_t ch)
+{
+    for (int i = 0; i < f->n; i++)
+        if (f->g[i].ch == ch)
+            return &f->g[i];
+
+    return f->n ? &f->g[0] : 0;
+}
+
+// ---- 1.8zh (BI4BYF): mixed Chinese / latin lines draw every glyph at the Chinese height ----
+// zh_mix() says when a string has Chinese in it and how tall the Chinese draws (the pack tops out at 16 px, below
+// f_med / f_big's latin). The latin glyphs of such a line shrink to that height here, box average, so "上海2" or a
+// menu's "步进 5.0K" reads as one size. Pure latin lines keep the full-size glyphs.
+#define GL_SCALE(v, E, asc)	(((v) * (E) + (asc) / 2) / (asc))
+static uint8_t gl_at(const uint8_t *b, int stride, int x, int y)
+{
+	uint8_t v = b[y * stride + x / 2];
+	return (uint8_t)((x & 1) ? (v & 15) : (v >> 4));
+}
+static uint8_t gl_sample(const uint8_t *b, int stride, int w, int h, int tw, int th, int tx, int ty)
+{
+	if (tw == w && th == h) return gl_at(b, stride, tx, ty);
+	int x0 = tx * w / tw, x1 = (tx + 1) * w / tw; if (x1 == x0) x1 = x0 + 1;
+	int y0 = ty * h / th, y1 = (ty + 1) * h / th; if (y1 == y0) y1 = y0 + 1;
+	int sum = 0, cnt = 0;
+	for (int y = y0; y < y1 && y < h; y++)
+		for (int x = x0; x < x1 && x < w; x++) { sum += gl_at(b, stride, x, y); cnt++; }
+	return (uint8_t)((sum + cnt / 2) / cnt);
 }
 
 int gfx_text_w(const font_t *f, const char *s)
 {
 	int w = 0;
 	s = zh_tr(s);
+	int E = zh_mix(f, s);
 	while (*s) {
 		uint32_t cp;
-		zh_utf8(&s, &cp);
-		if (zh_has(cp)) { w += zh_adv(f); continue; }
-		const glyph_t *g = find(f, (char)cp);
-		if (g) w += g->adv;
+		if (!zh_next(&s, &cp)) {
+			const glyph_t *g = find(f, cp);
+			if (g) w += E ? GL_SCALE(g->adv, E, f->asc) : g->adv;
+		} else if (zh_has(cp)) w += zh_adv(f, cp);
 	}
 	return w;
 }
@@ -268,32 +335,52 @@ int gfx_text(const font_t *f, int x, int y, const char *s, color_t fg, color_t b
 #endif
 	color_t px[64];
 	color_t lut[16];
-	for (int a = 0; a < 16; a++) lut[a] = gfx_blend(fg, bg, (unsigned)a);
+	for (int a = 0; a < 16; a++) 	lut[a] = gfx_blend(fg, bg, (unsigned)a);
 	s = zh_tr(s);
+	int E = zh_mix(f, s);
 	while (*s) {
 		uint32_t cp;
-		zh_utf8(&s, &cp);
-		if (zh_has(cp)) { x = zh_draw(f, x, y, cp, lut); continue; }
-		const glyph_t *g = find(f, (char)cp);
+		if (zh_next(&s, &cp)) { if (zh_has(cp)) x = zh_draw(f, x, y, cp, lut); continue; }
+		const glyph_t *g = find(f, cp);
 		if (!g) continue;
-		int gx = x + g->x0, stride = (g->w + 1) / 2;
 		const uint8_t *b = f->bits + g->off;
-		for (int row = 0; row < f->h; row++) {
-			int yy = y + row;
+		int stride = (g->w + 1) / 2;
+		if (!E) {
+			int gx = x + g->x0;
+			for (int row = 0; row < f->h; row++) {
+				int yy = y + row;
+				if (yy < 0 || yy >= SAFE_H) continue;
+				int x0 = gx, n = g->w, skip = 0;
+				if (x0 < 0) { skip = -x0; n -= skip; x0 = 0; }
+				if (x0 + n > SAFE_W) n = SAFE_W - x0;
+				if (n <= 0 || n > 64) continue;
+				for (int k = 0; k < n; k++) {
+					int c = k + skip;
+					uint8_t v = b[row * stride + c / 2];
+					px[k] = lut[(c & 1) ? (v & 15) : (v >> 4)];
+				}
+				disp_window(SAFE_X + x0, SAFE_Y + yy, n, 1);
+				disp_push(px, (uint32_t)n);
+			}
+			x += g->adv;
+			continue;
+		}
+		int tw = GL_SCALE(g->w, E, f->asc), th = GL_SCALE(f->h, E, f->asc), adv = GL_SCALE(g->adv, E, f->asc);
+		if (tw < 1) tw = 1;
+		int gx0 = x + GL_SCALE(g->x0, E, f->asc), yoff = (f->h - th) / 2;
+		for (int row = 0; row < th; row++) {
+			int yy = y + yoff + row;
 			if (yy < 0 || yy >= SAFE_H) continue;
-			int x0 = gx, n = g->w, skip = 0;
+			int x0 = gx0, n = tw, skip = 0;
 			if (x0 < 0) { skip = -x0; n -= skip; x0 = 0; }
 			if (x0 + n > SAFE_W) n = SAFE_W - x0;
 			if (n <= 0 || n > 64) continue;
-			for (int k = 0; k < n; k++) {
-				int c = k + skip;
-				uint8_t v = b[row * stride + c / 2];
-				px[k] = lut[(c & 1) ? (v & 15) : (v >> 4)];
-			}
+			for (int k = 0; k < n; k++)
+				px[k] = lut[gl_sample(b, stride, g->w, f->h, tw, th, skip + k, row)];
 			disp_window(SAFE_X + x0, SAFE_Y + yy, n, 1);
 			disp_push(px, (uint32_t)n);
 		}
-		x += g->adv;
+		x += adv;
 	}
 	return x;
 }
@@ -330,21 +417,39 @@ void gfx_text_row(color_t *row, int x, int y, int w, const gfx_item_t *it, int n
 #endif
 		int gx0 = it[m].x;
 		const char *s = zh_tr(it[m].s);
+		int E = zh_mix(f, s);
 		while (*s && gx0 < x + w) {
 			uint32_t cp;
-			zh_utf8(&s, &cp);
-			if (zh_has(cp)) { zh_blend_row(row, x, w, f, gx0, fr, cp, it[m].fg); gx0 += zh_adv(f); continue; }
-			const glyph_t *g = find(f, (char)cp);
+			if (zh_next(&s, &cp)) { if (zh_has(cp)) { zh_blend_row(row, x, w, f, gx0, fr, cp, it[m].fg); gx0 += zh_adv(f, cp); } continue; }
+			const glyph_t *g = find(f, cp);
 			if (!g) continue;
-			int gx = gx0 + g->x0, stride = (g->w + 1) / 2;
-			const uint8_t *b = f->bits + g->off + fr * stride;
-			for (int k = 0; k < g->w; k++) {
-				int px = gx + k - x;
-				if (px < 0 || px >= w) continue;
-				uint8_t v = b[k / 2], a = (k & 1) ? (v & 15) : (v >> 4);
-				if (a) row[px] = gfx_blend(it[m].fg, row[px], a);
+			const uint8_t *b = f->bits + g->off;
+			int stride = (g->w + 1) / 2;
+			if (!E) {
+				const uint8_t *br = b + fr * stride;
+				int gx = gx0 + g->x0;
+				for (int k = 0; k < g->w; k++) {
+					int px = gx + k - x;
+					if (px < 0 || px >= w) continue;
+					uint8_t v = br[k / 2], a = (k & 1) ? (v & 15) : (v >> 4);
+					if (a) row[px] = gfx_blend(it[m].fg, row[px], a);
+				}
+				gx0 += g->adv;
+				continue;
 			}
-			gx0 += g->adv;
+			int tw = GL_SCALE(g->w, E, f->asc), th = GL_SCALE(f->h, E, f->asc), adv = GL_SCALE(g->adv, E, f->asc);
+			if (tw < 1) tw = 1;
+			int r = fr - (f->h - th) / 2;
+			if (r >= 0 && r < th) {
+				int gx = gx0 + GL_SCALE(g->x0, E, f->asc);
+				for (int k = 0; k < tw; k++) {
+					int px = gx + k - x;
+					if (px < 0 || px >= w) continue;
+					uint8_t a = gl_sample(b, stride, g->w, f->h, tw, th, k, r);
+					if (a) row[px] = gfx_blend(it[m].fg, row[px], a);
+				}
+			}
+			gx0 += adv;
 		}
 	}
 }

@@ -26,12 +26,12 @@
 #include "sats.h"
 #include "pcread.h"
 #include "contacts.h"
+#include "zh.h"
 void net_out(const uint8_t *p, int n) { if (port_mode() == PORT_NET) port_write(p, n); }
 
 #define IRQ_UART0 12
 #define U_IER(b)  REG((b) + 0x04)
 #define U_IIR(b)  REG((b) + 0x08)
-const char *const port_names[PORT_N] = { "PC link", "Hotspot", "KISS TNC", "CAT", "NMEA out", "Network" };
 
 #define RXN 2048
 static uint8_t rx[RXN];
@@ -231,6 +231,17 @@ static void pc_frame(uint8_t cmd, const uint8_t *p, int n)
 		a[0] = 1;
 		if (part == 3) a[0] = (uint8_t)flash_save(BOOT_IMG_ADDR + 4096u * s, sect, 4096);
 		if (part == 3) { if (s) ui_pc_note("writing start-up picture", s, 37, 0); else ui_pc_note("Start-up picture written", 0, 0, 1); }	// 1.3.1
+		reply(cmd, a, 1);
+		return;
+	}
+	case 'z': {					// 2027-01: the Chinese glyph pack: sector (2), part 0-3, 1024 bytes; sector 0 (the header) last
+		if (n != 3 + 1024) break;
+		uint32_t s = (uint32_t)(p[0] | p[1] << 8); int part = p[2];
+		if (s >= (FLASH_FONT_END - FLASH_FONT) / 4096u || part > 3) break;
+		memcpy(sect + 1024 * part, p + 3, 1024);
+		a[0] = 1;
+		if (part == 3) { a[0] = (uint8_t)flash_save(FLASH_FONT + 4096u * s, sect, 4096); if (!s) zh_font_reset(); }
+		if (part == 3) { if (s) ui_pc_note("writing Chinese font", s, 0, 0); else ui_pc_note("Chinese font written", 0, 0, 1); }
 		reply(cmd, a, 1);
 		return;
 	}

@@ -30,7 +30,7 @@ static void decode(const uint8_t *r, contact_t *c)
 	c->id = r[0] | r[1] << 8 | (uint32_t)r[2] << 16;
 	c->priv = r[3] & 1;
 	int k = 0;
-	for (; k < CT_NAME && r[4 + k] && r[4 + k] != 0xFF; k++) c->name[k] = (char)(r[4 + k] >= 32 && r[4 + k] < 127 ? r[4 + k] : '?');
+	for (; k < CT_NAME && r[4 + k] && r[4 + k] != 0xFF; k++) c->name[k] = (char)(((r[4 + k] >= 32 && r[4 + k] < 127) || r[4 + k] >= 0xA1 ? r[4 + k] : '?'));
 	c->name[k] = 0;
 }
 int contacts_get(int i, contact_t *c)

@@ -24,6 +24,7 @@
 // OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "sstv.h"
 #include "mini.h"
+#include "flash.h"
 
 #define FS 8000
 #define SC 256				// the sample counts' fraction bits (x 256)
@@ -108,8 +109,16 @@ static uint8_t cand, last_c;		// 1.5: the mode a line sync suggests until the ne
 					// shown); the colour part of the pixel being added up
 static uint16_t last_sample, last_x, last_y, good_syncs, pix_n, cur_y;
 static uint32_t sync_counter, sample_no, last_hsync, confirmed_at, image_sample, spl_mean, sync_timeout, confirm_count, pix_acc, images;
+// 1.8zh: the kept picture's state (the flash work is further down, next to the row that goes to it)
+static uint32_t sstv_erased;			// which picture sectors are erased for the picture being received
+static uint8_t sstv_kept_ok, sstv_kept_mode, sstv_kept_seen;	// a kept picture (checked once, then maintained)
 
-const char *sstv_mode(void) { return mode < NMODES && (busy || images || st == 2) ? names[mode] : ""; }
+const char *sstv_mode(void)
+{
+	if (mode < NMODES && (busy || images || st == 2)) return names[mode];
+	if (sstv_have_saved()) return names[sstv_kept_mode];	// the kept picture's mode (1.8zh)
+	return "";
+}
 int sstv_busy(void) { return busy; }
 int sstv_pct(void) { int h = modes[mode].h; return h ? (cur_y + 1) * 100 / h : 0; }
 uint32_t sstv_count(void) { return images; }
@@ -182,12 +191,54 @@ static uint16_t ycc(int y, int cr, int cb)
 	cr -= 128; cb -= 128;
 	return rgb565(clamp8(y + 45 * cr / 32), clamp8(y - (11 * cb + 23 * cr) / 32), clamp8(y + 113 * cb / 64));
 }
+// ---- 1.8zh (BI4BYF): the last picture kept over power off ----
+// The picture never sits in RAM (it doesn't fit): every line is drawn and gone. Each drawn row (220 x RGB565, 440 B)
+// is also programmed into the data flash as it goes out, and a finished picture is marked whole in a header sector
+// (with its mode). A new picture first blanks the old mark, then takes the sectors back one at a time, just before
+// their first row needs them: a sector erase stops the decoder for a moment (about a tenth of one line, nine rows
+// apart: a thin band in the kept picture). On power-up the app draws the kept picture back, reading rows from flash.
+#define SSTV_ROWD (SSTV_W * 2)			// a drawn row, in bytes
+#define SSTV_SECS ((SSTV_H * SSTV_ROWD + 4095u) / 4096u)	// the picture's sectors (19)
+static int sstv_flash_row(int y, const uint16_t *px)
+{
+	const uint8_t *p = (const uint8_t *)px;
+	uint32_t addr = FLASH_SSTV + (uint32_t)y * SSTV_ROWD;
+	for (int left = SSTV_ROWD; left > 0;) {
+		uint32_t sec = addr & ~0xFFFu;
+		int b = (int)((sec - FLASH_SSTV) >> 12);
+		if (!(sstv_erased >> b & 1)) { if (!flash_erase(sec)) return 0; sstv_erased |= 1u << b; }
+		int n = (int)(4096 - (addr & 0xFFF)); if (n > left) n = left;
+		if (!flash_program(addr, p, (uint32_t)n)) return 0;
+		addr += n; p += n; left -= n;
+	}
+	return 1;
+}
+int sstv_have_saved(void)
+{
+	if (!sstv_kept_seen) {
+		uint8_t h[8];
+		sstv_kept_seen = 1;
+		if (flash_read(FLASH_SSTVH, h, sizeof h) && h[0] == 'W' && h[1] == 'X' && h[2] == 'S' && h[3] == '1' && h[4] < NMODES) {
+			sstv_kept_ok = 1; sstv_kept_mode = h[4];
+		}
+	}
+	return sstv_kept_ok;
+}
+void sstv_show_saved(void)			// the kept picture back on the screen, its rows from the flash
+{
+	static uint16_t row[SSTV_W];
+	if (!sstv_have_saved()) return;
+	for (int y = 0; y < SSTV_H; y++)
+		if (flash_read(FLASH_SSTV + (uint32_t)y * SSTV_ROWD, row, SSTV_ROWD)) sstv_row(row, y, y + 1);
+}
+
 static void out_row(int y, int h)			// line y of h to the screen's rows
 {
 	int y0 = y * SSTV_H / h, y1 = (y + 1) * SSTV_H / h;
 	if (y0 >= SSTV_H) return;
 	if (y1 <= y0) y1 = y0 + 1;
 	sstv_row(SM->row, y0, y1);
+	for (int y = y0; y < y1; y++) sstv_flash_row(y, SM->row);	// and to the flash, for after power off
 }
 static void emit_line(uint16_t y)			// a whole line: to RGB, then drawn
 {
@@ -223,11 +274,20 @@ static void begin_image(void)
 	sync_timeout = TIMEOUT; good_syncs = 0; start_checked = 0; alt_count = 0;
 	memset(SM->line, 128, sizeof SM->line);		// (1.5: grey, not black: Robot 36's first line has only one of its colour parts)
 	busy = 1; cur_y = 0; changed = 1;
+	sstv_erased = 0;				// the sectors are taken back a picture at a time (sstv_flash_row)
+	sstv_kept_ok = sstv_kept_seen = 0;		// the kept picture is going away
+	uint32_t z = 0;
+	flash_program(FLASH_SSTVH, &z, 4);		// its mark out (zeros programmed over it), until a whole new one ends
 }
 static void end_image(int whole)
 {
 	st = 0; sync_counter = 0;
-	if (whole) images++;
+	if (whole) {
+		images++;
+		uint8_t h[8] = { 'W', 'X', 'S', '1', (uint8_t)mode, 0, 0, 0 };
+		flash_save(FLASH_SSTVH, h, sizeof h);	// the picture kept over power off, its mode with it
+		sstv_kept_ok = 1; sstv_kept_mode = (uint8_t)mode; sstv_kept_seen = 1;
+	}
 	busy = 0; changed = 1;
 }
 

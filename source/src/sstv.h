@@ -12,5 +12,7 @@ int sstv_busy(void);			// a picture is coming in
 int sstv_pct(void);			// how much of it (0..100)
 uint32_t sstv_count(void);		// pictures received whole
 int sstv_new(void);			// something to show changed since the last call
+int sstv_have_saved(void);		// 1.8zh: a picture kept over power off is there (the last one received whole)
+void sstv_show_saved(void);		// draw it back, its rows read from the flash
 // the UI draws: rows y0..y1-1 of the picture, SSTV_W pixels (RGB565)
 void sstv_row(const uint16_t *px, int y0, int y1);

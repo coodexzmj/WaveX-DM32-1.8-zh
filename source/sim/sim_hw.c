@@ -6,6 +6,7 @@
 #include "../src/rf.h"
 #include "../src/flash.h"
 #include "../src/settings.h"
+#include "../src/port.h"
 #include "../src/ui.h"
 
 rf_status_t rf = { 'A', 0, 0, 0, 55, 0, -128, 0, 0, 0, 0 };
@@ -43,14 +44,14 @@ int rf_level(void) { return fake(at); }
 void rf_quick_tune(uint32_t hz) { at = hz; }
 uint16_t rf_reg(uint8_t r) { return 0; }
 int bcast_probe(void) { return 0x5804; }
-int bcast_on(uint32_t khz) { return 1; }
+int bcast_on(uint32_t khz) { return !getenv("SIM_FM_FAIL"); }
 void bcast_off(void) {}
 void bcast_tune(uint32_t khz) {} void bcast_af_tune(uint32_t khz) {} void bcast_deemph50(int on50) {} int bcast_rssi(void) { return 42; }
 void bcast_seek(int up) {}
 void bcast_volume(int v) {}
-const char *bcast_call(void) { return "WXFM"; } uint16_t bcast_pi(void) { return 0xB205; }
-int bcast_rds(const char **ps, const char **rt) { *ps = "WXFM"; *rt = "Demo station"; return 0; }
-void bcast_rds_counts(uint16_t *g, uint16_t *c) { *g = 120; *c = 118; }
+const char *bcast_call(void) { return getenv("SIM_RDS_EMPTY") ? "" : "WXFM"; } uint16_t bcast_pi(void) { return getenv("SIM_RDS_EMPTY") ? 0 : 0xB205; }
+int bcast_rds(const char **ps, const char **rt) { *ps = getenv("SIM_RDS_EMPTY") ? "" : "WXFM"; *rt = getenv("SIM_RDS_EMPTY") ? "" : "Demo station"; return 0; }
+void bcast_rds_counts(uint16_t *g, uint16_t *c) { const char *empty = getenv("SIM_RDS_EMPTY"); *g = empty && !strcmp(empty, "1") ? 0 : 120; *c = *g ? 118 : 0; }
 int bcast_status(uint32_t *khz, int *rssi, int *stereo, int *done) { *rssi = 42; *stereo = 1; *done = 0; return 1; }
 uint32_t flash_id(void) { return 0xEF4018; }
 // the user's own backup stands in for the data flash (its codeplug)
@@ -175,7 +176,7 @@ int c7_audio_half(int16_t *o) { return 0; }
 uint32_t board_ticks(void) { return 0; }
 uint32_t millis(void) { return 0; }	// 1.3.1 (ui_pc_note: the PC notes are drawn on the radio only)
 int sim_codec; int codec_ready(void) { return sim_codec; }
-const char *codec_status(void) { return "no codec (sim)"; }
+const char *codec_status(void) { const char *s = getenv("SIM_CODEC_STATUS"); return s ? s : "no codec (sim)"; }
 int codec_selftest(void) { return 0; }
 #include "../src/dmr.h"
 dmr_call_t dmr_call; dmr_stats_t dmr_stats;
@@ -263,7 +264,7 @@ void c7_tap(int on) {} void voice_init(void) {} void voice_stop(void) {}
 void rf_dmr(int on, uint32_t hz) {}
 #include "../src/p25.h"
 p25_state_t p25;
-void p25_start(void) { memset(&p25, 0, sizeof p25); p25.alg = 0x80; } void p25_samples(const int16_t *x, int n) {} void p25_poll(void) {} uint32_t p25_t_dem, p25_t_fec, p25_t_voc;
+void p25_start(void) { p25.alg = 0x80; } void p25_samples(const int16_t *x, int n) {} void p25_poll(void) {} uint32_t p25_t_dem, p25_t_fec, p25_t_voc;
 #include "../src/p25tx.h"
 #include "../src/phy.h"
 p25tx_stats_t p25tx_stats; phy_stats_t phy_stats;
@@ -289,13 +290,8 @@ int sim_phy_off_asks;	// 1.5: phy_busy() asked with the layer off (the firmware'
 void phy_poll(void) {} int phy_busy(void) { if (!sim_tx) sim_phy_off_asks++; return sim_tx; } void phy_abort(void) { sim_tx = 0; }
 p25_trunk_t p25t;
 void p25_rx_reset(void) { p25.alg = 0x80; p25.prot = 0; }	// 1.5: (as p25.c: the last call's encryption forgotten)
-int p25_encrypted(void) { return p25.prot || (p25.es_ok && p25.alg != 0x80); }
-void p25t_visit(uint16_t tg, uint32_t hz, int alive, uint32_t now) { (void)tg; (void)hz; (void)alive; (void)now; }	// as p25.c
-int p25t_dead(uint16_t tg, uint32_t hz, uint32_t now) { (void)tg; (void)hz; (void)now; return 0; }
-uint32_t p25_known;
-void p25t_left(uint16_t tg, uint32_t hz, uint32_t now) { (void)tg; (void)hz; (void)now; }
-int p25t_after(uint16_t tg, uint32_t hz, uint32_t src, uint32_t now) { (void)tg; (void)hz; (void)src; (void)now; return 0; }
-void p25t_enc_mark(uint16_t tg) { (void)tg; }	// as p25.c (no trunking in the simulator)	// 1.7 (GitHub #178): as p25.c
+void p25_trunked(int on) { (void)on; }
+int p25_encrypted(void) { return p25.prot || (p25.es_ok && p25.alg != 0x80); }	// 1.7 (GitHub #178): as p25.c
 #include "../src/nxdntx.h"
 nxdntx_stats_t nxdntx_stats;
 void nxdntx_start(const nxdntx_cfg_t *c) { sim_gw_dst = c->dst; sim_gw_grp = 1; } void nxdntx_pcm(const int16_t *x, int n) {} void nxdntx_poll(void) {}
@@ -342,9 +338,8 @@ dmr_sig_t dmr_sig;
 int dmr_send_sig(uint32_t a, int b, uint32_t c, uint32_t d, char k) { return 1; }
 void sim_sig(char k) { if (!saved.dmr_id) saved.dmr_id = 3136001; dmr_sig.src = 3187654; dmr_sig.dst = saved.dmr_id; dmr_sig.kind = k; dmr_sig.seq++; }
 int dmr_send_position(uint32_t a, int b, uint32_t c, uint32_t d, int32_t e, int32_t f) { sim_dmr_pos++; sim_pos_left = 80; return 1; }
-const char *const port_names[6] = { "PC link", "Hotspot", "KISS TNC", "CAT", "NMEA out", "Network" };	// (as src/port.c: PORT_N of them)
-void port_set_mode(int m) { (void)m; }
-int port_mode(void) { return 0; }
+void port_set_mode(int m) { saved.x[101] = (uint8_t)m; settings_dirty(); }
+int port_mode(void) { return saved.x[101] < PORT_N ? saved.x[101] : PORT_PC; }
 void port_kiss_ax25(const uint8_t *f, int n) { (void)f; (void)n; }
 int hotspot_on(void) { return 0; }
 #include "../src/m17.h"
@@ -378,14 +373,16 @@ int ysftx_wx_req(int cmd, uint32_t r, const char *n, uint8_t s, uint8_t o[60]) {
 void ysftx_dtmf(const ysftx_cfg_t *c, const char *k) { (void)c; (void)k; } int ysftx_dtmf_done(void) { return 1; }
 int ysftx_wx_connect_id(const char *id, uint8_t serial, uint8_t out[20]) { (void)id; (void)serial; (void)out; return 20; }	// 1.8 (PR #207)
 void fsk4_idle(int on) { (void)on; }	// 1.8 (#213): the dPMR hunt gate (no demodulator here)
-int net_up(void) { return 0; } uint32_t net_hits(void) { return 0; }
+static int sim_net_up; static uint32_t sim_net_hits;
+void sim_net_link(int up, uint32_t hits) { sim_net_up = up; sim_net_hits = hits; }
+int net_up(void) { return sim_net_up; } uint32_t net_hits(void) { return sim_net_hits; }
 void net_sstv_row(const uint16_t *px, int y0, int y1) { (void)px; (void)y0; (void)y1; }
 int net_audio_on(void) { return 0; } void net_audio(const int16_t *s, int n) { (void)s; (void)n; }
 void dmr_set_alias(const char *t) { (void)t; }
 uint8_t port_sect[4096];
 void board_cpuid(uint32_t w[4]) { w[0] = 0x0A240000u; w[1] = 0x10000000u; w[2] = 0x20000000u; w[3] = 0x30000000u; }	// (made up, for the picture)
 uint32_t board_stack_free(void) { return 0; } crash_t crash_log; void wd_start(void) {} void wd_stop(void) {} void wd_feed(void) {} void wd_up_10s(void) {}
-void rf_counter(int on) { (void)on; } int rf_counter_read(uint32_t *a, uint32_t *b) { *a = 0x8000; *b = 0; return 0; }
+void rf_counter(int on) { (void)on; } int rf_counter_read(uint32_t *a, uint32_t *b) { *a = 0x8000; *b = 0; const char *hz = getenv("SIM_FCOUNT_HZ"); return hz ? (int)(strtoul(hz, 0, 10) / 10u) : 0; }
 static int sim_nap; void rf_sleep(int on) { sim_nap = on; } int rf_napping(void) { return sim_nap; }
 // APRS+ (EA7JRS): the SSDV picture's sectors (FLASH_SSDV) kept in memory, so the app finds its packets again
 static unsigned char sim_ssdv[0x7000]; static int sim_ssdv_init;
@@ -404,8 +401,3 @@ void rf_dcs_probe(uint16_t code) { dcs_asked = code; }
 int rf_dcs_probe_read(void) { return dcs_asked ? sim_dcs_way : 0; }
 void rf_sub_scan(int on) { (void)on; }
 int rf_sub_scan_read(uint16_t *v) { (void)v; return 0; }
-// Phase 2 receive needs these (nothing is received here)
-int16_t *fsk4_mem(void) { static int16_t m[1024]; return m; }
-void codec_decode(const uint8_t *b, int16_t *p) { (void)b; memset(p, 0, 320); }
-void c7_audio_flush(void) {}
-volatile uint32_t c7_tap_lost;

@@ -42,7 +42,7 @@ void chans_load(void)
 		uint8_t e[24];
 		if (!flash_read(HDR + 16u + 24u * (uint32_t)z, e, 24)) break;
 		int k = 0;
-		for (; k < 16 && e[k] && e[k] != 0xFF; k++) zl[z].name[k] = (char)(e[k] >= 32 && e[k] < 127 ? e[k] : '?');
+		for (; k < 16 && e[k] && e[k] != 0xFF; k++) zl[z].name[k] = (char)(((e[k] >= 32 && e[k] < 127) || e[k] >= 0xA1 ? e[k] : '?'));
 		zl[z].name[k] = 0;
 		if (!k) strcpy(zl[z].name, "Zone");
 		zl[z].first = rd16(e + 16); zl[z].n = rd16(e + 18);
@@ -66,7 +66,7 @@ static void decode(const uint8_t *r, chan_t *c)
 {
 	memset(c, 0, sizeof *c);
 	int k = 0;
-	for (; k < 14 && r[k] && r[k] != 0xFF; k++) c->name[k] = (char)(r[k] >= 32 && r[k] < 127 ? r[k] : '?');
+	for (; k < 14 && r[k] && r[k] != 0xFF; k++) c->name[k] = (char)(((r[k] >= 32 && r[k] < 127) || r[k] >= 0xA1 ? r[k] : '?'));
 	c->name[k] = 0;
 	c->rx = rd32(r + 14); c->tx = rd32(r + 18);
 	if (c->rx < 16000000 || c->rx > 1300000000) c->rx = 0;
@@ -446,7 +446,7 @@ int chans_rxg(int n, char name[9], uint32_t *tg)
 	if (name) name[0] = 0;
 	if (n < 1 || n > CH_RXG || !flash_read(HDR + CH_RXG_AT + 56u * (uint32_t)(n - 1), b, 56)) return 0;
 	int k = 0;
-	if (name) { int i = 0; for (; i < 8 && b[i] && b[i] != 0xFF; i++) name[i] = (char)(b[i] >= 32 && b[i] < 127 ? b[i] : '?'); name[i] = 0; }
+	if (name) { int i = 0; for (; i < 8 && b[i] && b[i] != 0xFF; i++) name[i] = (char)(((b[i] >= 32 && b[i] < 127) || b[i] >= 0xA1 ? b[i] : '?')); name[i] = 0; }
 	for (int i = 0; i < CH_RXG_N; i++) { uint32_t v = rd32(b + 8 + 4 * i); if (v && v != 0xFFFFFFFF && v < 0x1000000) { if (tg) tg[k] = v; k++; } }
 	return k;
 }
@@ -478,7 +478,7 @@ const char *chans_tg_name(int kind, uint32_t number)
 		uint32_t v = rd32(r);
 		if (v == key) {
 			int n = 0;
-			for (; n < 12 && r[4 + n] && r[4 + n] != 0xFF; n++) tgn_c[k].name[n] = (char)(r[4 + n] >= 32 && r[4 + n] < 127 ? r[4 + n] : '?');
+			for (; n < 12 && r[4 + n] && r[4 + n] != 0xFF; n++) tgn_c[k].name[n] = (char)(((r[4 + n] >= 32 && r[4 + n] < 127) || r[4 + n] >= 0xA1 ? r[4 + n] : '?'));
 			tgn_c[k].name[n] = 0; tgn_c[k].hit = n > 0;
 			break;
 		}

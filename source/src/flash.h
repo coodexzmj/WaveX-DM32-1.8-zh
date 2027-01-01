@@ -6,6 +6,8 @@ uint32_t flash_id(void);
 #define FLASH_SETTINGS  0x71E000u	// WaveX settings: two 4 KB sectors used in turn, the only ones WaveX writes
 #define FLASH_SETTINGS2 0x71F000u	// (above the stock codeplug, contacts and calibration; RadioFoundry's spare gap)
 #define FLASH_SETTINGS_OLD 0xFFF000u	// before 0.6.5 (the stock firmware's "unallocated block" sentinel: left alone now)
+#define FLASH_FONT     0x748000u	// 2027-01: the Chinese glyph pack (work/zhfont.bin), up to the DMR ID database
+#define FLASH_FONT_END 0x800000u
 #define FLASH_IDDB     0x800000u	// the DMR ID database (header sector, then 24-byte records sorted by ID)
 #define FLASH_IDDB_END 0xF78000u	// (0xFB0000 before 1.1: a longer list is cut to fit, sorted, so it still works)
 #define FLASH_TRACK    0xF78000u	// the GPS track (1.1): 12-byte points, a ring over 8 sectors
@@ -15,6 +17,10 @@ uint32_t flash_id(void);
 #define FLASH_TLE      0xFB0000u	// satellites from the website: "WXTL", count, then 176-byte records (one sector)
 #define FLASH_SSDV     0xFB1000u	// APRS+ (EA7JRS): the last SSDV image, its 256-byte packets by number (7 sectors, 112)
 #define FLASH_SSDV_END 0xFB8000u
+#define FLASH_SSTV     0x7C0000u	// 1.8zh (BI4BYF): the last SSTV picture, 176 rows x 440 B as drawn (19 sectors; spare
+#define FLASH_SSTVH    0x7D3000u	// room after the Chinese font, which ends at 0x7C0000), its header in the next sector
+#define FLASH_STLOG    0xFF0000u	// 1.8zh: the APRS heard-station journal (aprs.c), two sectors used in turn (spare
+#define FLASH_STLOG2   0xFF1000u	// room under the stock firmware's old "unallocated block" sentinel at 0xFFF000)
 #define FLASH_APRS     0xFB8000u	// APRS+: the APRS settings (aprs.c), two sectors used in turn (unused before)
 #define FLASH_APRS2    0xFB9000u
 #define FLASH_APMSG    0xFBA000u	// APRS+: the APRS messages, two sectors used in turn

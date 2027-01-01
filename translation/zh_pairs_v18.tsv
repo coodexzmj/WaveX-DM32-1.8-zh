@@ -3,12 +3,12 @@
   (dual watch)	  (双守)
   TX late 	  发射延迟 
   audio 	  音频 
-# GOTO  9 del  Up Dn  Back	# 定位  9 删除  ▲▼ 返回
+# GOTO  9 del  Up Dn  Back	# 定位  9 删除  ▲↓ 返回
 + New contact	+新建联系人
 + New room	+新建房间
 + New talk group	+新建通话组
 0  drop	0  丢弃
-0 QSY  # GOTO  9 del  Up Dn	0 频移  # 定位  9 删除  ▲▼
+0 QSY  # GOTO  9 del  Up Dn	0 频移  # 定位  9 删除  ▲↓
 0-9: letters   #: delete	0-9:字母  #:删除
 0-9: letters (tap)   Back: delete	0-9:字母(短按)  Back:删除
 0.3 s	0.3秒
@@ -618,7 +618,7 @@ Start-up, filled	开机图(铺满)
 Start-up, whole	开机图(完整)
 Status beacon	状态信标
 Status text	状态文本
-Steer: Up Dn P1 P2 or 2 4 6 8	转向：▲▼ P1 P2 或 2 4 6 8
+Steer: Up Dn P1 P2 or 2 4 6 8	转向：▲↓ P1 P2 或 2 4 6 8
 Step	步进
 Stop	停止
 Stopped	已停止
@@ -756,3 +756,5 @@ writing satellites	写入卫星
 writing settings	写入设置
 writing start-up picture	写入开机图
 your area	本地区
+writing Chinese font	写入中文字库
+Chinese font written	中文字库已写入
