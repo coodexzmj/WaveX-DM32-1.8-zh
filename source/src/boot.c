@@ -6,7 +6,7 @@
 #include "gfx.h"
 #include "voice.h"
 #include "board.h"
-#include "settings.h"		// 1.8.1zh: the boot melody's kept byte (saved.x[195])
+#include "settings.h"		// 1.8.1zh: the boot melody's kept byte (saved.x[184])
 #include "fonts.h"
 #include "version.h"
 
@@ -73,7 +73,7 @@ void boot_logo(void)
 	backlight(1);
 }
 
-// 1.8.1zh (this round): the boot jingle's melody, Settings > Display & sound > Boot melody (kept at saved.x[195]).
+// 1.8.1zh (this round): the boot jingle's melody, Settings > Display & sound > Boot melody (kept at saved.x[184]).
 // 0 the WaveX one (the four rising notes, as the UV-32 has them), then four more. The waves still go out with the
 // notes (a melody with fewer notes: the waves at their own places)
 static const uint16_t (*boot_melody(void))[2]
@@ -85,7 +85,7 @@ static const uint16_t (*boot_melody(void))[2]
 		{ { 784, 110 }, { 784, 110 }, { 784, 110 }, { 0, 70 }, { 0, 0 }, { 0, 0 }, { 1047, 420 } },	// 3: three, then up
 		{ { 440, 150 }, { 0, 60 }, { 880, 600 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } },		// 4: long and low
 	};
-	uint8_t m = saved.x[195] % 5;		// (Settings > Boot melody keeps it there; anything odd falls in range)
+	uint8_t m = saved.x[184] % 5;		// (Settings > Boot melody keeps it there; anything odd falls in range)
 	return mel[m];
 }
 

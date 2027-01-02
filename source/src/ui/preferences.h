@@ -11,7 +11,7 @@ enum { SET_MODE, SET_SQ, SET_STEP, SET_BW, SET_OFFS, SET_TONE, SET_DCS, SET_CC, 
        SET_SCANALL, SET_PRIOW, SET_SAVER, SET_SLEEP, SET_WXALERT, SET_TRACK, SET_SATALARM, SET_TALIAS, SET_SK1K, SET_SK1L, SET_SK2L, SET_P1L, SET_P2L, SET_WDOG,
        SET_APRSF, SET_CBREG, SET_ZWX, SET_ZOLD, SET_LED, SET_APATH, SET_RTONE, SET_RDCS, SET_CTCSSM, SET_DCSM, SET_REGION, SET_PAGEALERT, SET_PAGERMODE, SET_MICD, SET_DRXG, SET_ROAMLVL, SET_ROAMT, SET_DTMFLEAD, SET_HIPOW, SET_FMRXG, SET_ROGLVL, SET_DREPLY, SET_TXTFMT, SET_ABOUT, SET_BEEPLVL, SET_KISSF, SET_ZCARD,
        SET_P1K, SET_P2K, SET_STARK, SET_STARL, SET_HASHK, SET_HASHL,
-       SET_HOMEICON, SET_DOCKC, SET_BOOTMEL, SET_ROGERAPRS, NSET };	// 1.8.1zh: P1 / P2 short and * / # key jobs (kept at x[188..193], slot()); 1.8.1zh new: the home icons (folder row), the dock (folder row), the boot melody (x[195]) and the APRS status sent when a transmission ends (x[196])
+       SET_HOMEICON, SET_DOCKC, SET_BOOTMEL, SET_ROGERAPRS, NSET };	// 1.8.1zh: P1 / P2 short and * / # key jobs (kept at x[173..177], slot()); 1.8.1zh new: the home icons mask (x[178..179]), the dock slots (x[180..183]), the boot melody (x[184]) and the APRS status sent when a transmission ends (x[185])
 extern uint8_t zone_card;	// 1.8 (#212, PR #246): the zone over the channel's name on the home card	// 1.2.1: the two receive rows	// 1.1.3: the four before About (saved at x[225..228])	// 1.3: APRS path and later rows at x[151..]
 
 #define TZ_CUSTOM (NTZ - 1)

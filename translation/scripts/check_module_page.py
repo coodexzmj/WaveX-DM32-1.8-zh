@@ -2,7 +2,7 @@
 """Validate the generated modular installer page: JS syntax (node --check) + embedded image/mask simulation."""
 import hashlib, io, os, re, subprocess, sys, tempfile
 
-ROOT = r"C:/Users/Zhang minjun/WorkBuddy/2026-12-11-20-58-37/dm32-wavex-zh"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 page = ROOT + "/WaveX-DM32-1.8-中文版模块刷机页.html"
 s = io.open(page, encoding="utf-8").read()
 scripts = re.findall(r"<script[^>]*>(.*?)</script>", s, re.S)

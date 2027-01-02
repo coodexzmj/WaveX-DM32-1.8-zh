@@ -276,8 +276,8 @@ static setting_t settings[NSET] = {
 	// slots (the same), the boot melody and the APRS status sent when a transmission ends (analog FM)
 	[SET_HOMEICON] = { TXT_PREF_HOMEICON, IC_CHANNELS, C_TEAL, 0, 0, 0 },
 	[SET_DOCKC] = { TXT_PREF_DOCK, IC_TOOLS, C_GRAY, 0, 0, 0 },
-	[SET_BOOTMEL] = { TXT_PREF_BOOTMEL, IC_FM, C_PINK, 5, v_bootmel, 0 },	// (x[195])
-	[SET_ROGERAPRS] = { TXT_PREF_ROGERAPRS, IC_APRS, C_GREEN, 2, v_onoff, 0 },	// (x[196]; the status text is the APRS settings')
+	[SET_BOOTMEL] = { TXT_PREF_BOOTMEL, IC_FM, C_PINK, 5, v_bootmel, 0 },	// (x[184])
+	[SET_ROGERAPRS] = { TXT_PREF_ROGERAPRS, IC_APRS, C_GREEN, 2, v_onoff, 0 },	// (x[185]; the status text is the APRS settings')
 };
 // The IARU region for the band plan of what sends by itself: the one chosen, or (Auto) the one of the GPS position,
 // of the last position known, or of the time zone chosen in Settings while there has been no position
@@ -299,13 +299,13 @@ _Static_assert(NSET <= 106, "no room for another Settings row: x[151..187] is fu
 // 1.5.1: the FM presets (fmpre.h) right after the rows, the weather codes after them (weather.inc: x[178..187]). Rows 65 and
 // up take x[151 + (row - 65)] and the last row (About) is never kept: a new row needs room found first
 // 1.8.1zh: the new rows after About sit past the key jobs (SET_HOMEICON and SET_DOCKC are folder rows, never kept;
-// SET_BOOTMEL and SET_ROGERAPRS at x[195..196], free bytes)
+// SET_BOOTMEL and SET_ROGERAPRS at x[184..185], free bytes)
 _Static_assert(FMP_N == 8, "the FM app says 8 presets (full, two columns of four)");
 _Static_assert(SET_ABOUT == NSET - 14 && SET_BEEPLVL == NSET - 13 && SET_KISSF == NSET - 12 && SET_ZCARD == NSET - 11 && SET_P1K == NSET - 10 && SET_HASHL == NSET - 5 && SET_HOMEICON == NSET - 4 && SET_DOCKC == NSET - 3 && SET_BOOTMEL == NSET - 2 && SET_ROGERAPRS == NSET - 1 && 86 + SET_ABOUT - 1 < FMP_AT, "no room for another Settings row: x[151..168] is full (x[169..177]: the FM presets); rows after About are kept in bits (slot)");
 _Static_assert(FMP_AT + FMP_BYTES <= 178, "the FM presets run into the weather codes");
 uint8_t zone_card = 1;
 static uint8_t beep_row, kiss_row, zcard_row;	// 1.6: Beep level is kept in x[45] bits 1-2 (no byte left for a row), 1.7 KISS on in bit 5: their slots are these stand-ins (settings_apply, settings_restore)
-uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i >= SET_BOOTMEL ? &saved.x[195 + i - SET_BOOTMEL] : i >= SET_P1K ? &saved.x[188 + i - SET_P1K] : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// 1.8.1zh: the six key-job rows at x[188..193] (x[194]: the APRS beacon's last mode); the new rows at x[195..196]; where row i is kept (x[64..121] are taken)
+uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i >= SET_BOOTMEL ? &saved.x[184 + i - SET_BOOTMEL] : i >= SET_P1K ? &saved.x[173 + i - SET_P1K] : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// 1.8.1zh: the five key-job rows at x[173..177] (x[178..179]: icons mask, x[180..183]: dock, x[184]: boot melody, x[185]: roger APRS); where row i is kept (x[64..121] are taken)
 // 1.5: the new features' few bytes, packed (saved.x has 41 left): x[41..50] and, from x[187] down, x[166..187]. The
 // Settings rows take x[156..] going up (row 70 on), so a list kept from the top meets them last. A field is n bits from
 // bit b of x[at] on (little-endian bit order)

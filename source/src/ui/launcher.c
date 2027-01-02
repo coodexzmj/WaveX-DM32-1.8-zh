@@ -52,8 +52,8 @@ static const app_t dock0[] = {
 };
 // 1.8.1zh (this round): a dock slot is the built-in one (0 = untouched: Call, Text, Radio, Settings) or one of the
 // desktop icons' functions: the main grid's and the Tools grid's tiles (the candidates below). Kept at
-// saved.x[207..210] as index + 1, 0 the built-in one; the home icons' hide mask at saved.x[205..206] (x[197..201]
-// were taken by the PIN at x[200..204] and old bytes)
+// saved.x[180..183] as index + 1, 0 the built-in one; the home icons' hide mask at saved.x[178..179]
+// (x[173..187] were the only free contiguous bytes left by upstream slot(), PIN and the legacy waypoints)
 static const app_t dock_cands[] = {
 	{ TXT_APP_DIGITAL, IC_P25, C_PURPLE, A_DV }, { TXT_APP_ZONES, IC_ZONES, C_TEAL, A_ZONES },
 	{ TXT_APP_CHANNELS, IC_CHANNELS, C_GREEN, A_CHANNELS }, { TXT_APP_RECENT, IC_RECENT, C_ORANGE, A_RECENT },
@@ -98,23 +98,23 @@ int app_grid_shown(int i) { return i >= 0 && i < NAPPS && !(user_hide >> i & 1);
 void app_grid_toggle(int i) { if (i >= 0 && i < NAPPS) app_user_hide_set(user_hide ^ (1u << i)); }
 void app_grid_show_all(void) { app_user_hide_set(0); }
 uint32_t app_user_hide(void) { return user_hide; }
-void app_user_hide_set(uint32_t m) { user_hide = m & ((1u << NAPPS) - 1); xbits_set(205, 0, 9, user_hide); settings_dirty(); launcher_reset_selection(); }	// the grid draws again with it
+void app_user_hide_set(uint32_t m) { user_hide = m & ((1u << NAPPS) - 1); xbits_set(178, 0, 9, user_hide); settings_dirty(); launcher_reset_selection(); }	// the grid draws again with it
 const char *dock_slot_name(int k) { uint8_t v = dock_cfg[k]; return ui_tr(v < NCANDS ? dock_cands[v].name_id : dock0[k].name_id); }
 void dock_slot_step(int k, int dir)	// through the candidates and the built-in one (0)
 {
 	int n = NCANDS + 1, v = dock_cfg[k] < NCANDS ? (int)dock_cfg[k] + 1 : 0;
 	v = (v + dir + n) % n;
 	dock_cfg[k] = v ? (uint8_t)(v - 1) : 0xFF;
-	saved.x[207 + k] = (uint8_t)v;
+	saved.x[180 + k] = (uint8_t)v;
 	settings_dirty();
 }
-void dock_slot_default(int k) { dock_cfg[k] = 0xFF; saved.x[207 + k] = 0; settings_dirty(); }
-void launcher_apply_saved(void)		// 1.8.1zh: the icons' mask and the dock's slots, kept in saved.x[205..210]
+void dock_slot_default(int k) { dock_cfg[k] = 0xFF; saved.x[180 + k] = 0; settings_dirty(); }
+void launcher_apply_saved(void)		// 1.8.1zh: the icons' mask and the dock's slots, kept in saved.x[178..183]
 {
-	uint32_t m = xbits(205, 0, 9) & ((1u << NAPPS) - 1);
+	uint32_t m = xbits(178, 0, 9) & ((1u << NAPPS) - 1);
 	if (m == (1u << NAPPS) - 1) m = 0;	// (all hidden reads as none: the grid shows all anyway)
 	user_hide = m;
-	for (int k = 0; k < 4; k++) { uint8_t v = saved.x[207 + k]; dock_cfg[k] = v >= 1 && v <= NCANDS ? (uint8_t)(v - 1) : 0xFF; }
+	for (int k = 0; k < 4; k++) { uint8_t v = saved.x[180 + k]; dock_cfg[k] = v >= 1 && v <= NCANDS ? (uint8_t)(v - 1) : 0xFF; }
 	launcher.visible_count = -1;
 }
 

@@ -29,6 +29,8 @@ font_b64 = base64.b64encode(pack).decode('ascii')
 font_sha = hashlib.sha256(pack).hexdigest()
 font_len = len(pack)
 font_secs = (font_len + 4095) // 4096
+catalog = io.open(os.path.join(WORK, 'settings_catalog.json'), encoding='utf-8').read()
+assert '</script' not in catalog.lower()
 
 # ---------- 中文版 CPS 单页打包（全部 JS / CSS / 模拟器 wasm / 电台照片内嵌） ----------
 CPS_DIR = os.path.join(os.path.dirname(ROOT), 'cps', 'dist', 'WaveX-DM32-CPS-中文版')
@@ -137,7 +139,37 @@ pc_block = s[i_pc:i_log]
 
 new_main = '''<main>
   <header><div class="logo">W</div><h1>WaveX DM-32 1.8 刷机</h1></header>
-  <p class="lede">单文件完成刷机、中文字库上传与中文 CPS 写频 · 可选固件语言与功能模块 · 已内置数字语音声码器并直接写入</p>
+  <p class="lede">先配置全部菜单默认设置，再刷机、传字库、写频 · 单文件离线可用（Chrome / Edge）</p>
+
+  <div class="card" id="cfg0">
+    <h2>第 0 步：配置默认设置（刷机前）</h2>
+    <p class="small" style="margin-top:-6px">刷机只会覆盖固件，<b>不会擦掉数据闪存里的设置区</b>（<code>0x71E000 / 0x71F000</code>），所以上次留下的旧设置会一直沿用，看起来像「默认选项不对劲」。在这里把所有菜单项设成你要的默认值，刷完机后连上写频线点「写入电台」，即可一次性覆盖旧设置（不影响信道、区域、联系人、呼号、DMR ID 与校准数据）。</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <input id="cfgSearch" type="search" placeholder="搜索设置项（中文 / 英文 key）" style="flex:1;min-width:200px">
+      <button id="cfgFactory" class="alt" type="button">恢复固件出厂默认</button>
+      <button id="cfgCN" class="alt" type="button">载入中国常用默认</button>
+      <button id="cfgRead" class="alt" type="button">读取电台当前设置</button>
+      <button id="cfgExport" class="alt" type="button">导出配置</button>
+      <button id="cfgImport" class="alt" type="button">导入配置</button>
+      <input id="cfgFile" type="file" accept=".json" style="display:none">
+    </div>
+    <p class="small" style="margin:6px 0 0">配置自动保存在本浏览器，下次打开仍保留；「导出配置」可存成 JSON 文件给别的电脑用。</p>
+    <div id="cfgTabs" class="cfgtabs"></div>
+    <div id="cfgRows" class="cfgrows"></div>
+    <div id="cfgExtras" class="cfgextras"></div>
+    <div class="grp" style="border-top:1px solid var(--group);padding-top:12px">
+      <div class="gh">写入电台设置区</div>
+      <p class="small" style="margin:4px 0 8px">电台需已运行 WaveX，且 <code>设置 → 扫描与更多 → 线缆</code> 选为 <code>PC link</code>；写频线保持连接。写入后请<b>关机再开机一次</b>让全部设置生效。</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <label class="opt" style="margin:0"><input type="radio" name="cfgScope" value="all" checked> <span>覆盖全部设置项（推荐，保证与页面一致）</span></label>
+        <label class="opt" style="margin:0"><input type="radio" name="cfgScope" value="diff"> <span>仅写入相对出厂默认已修改的项</span></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="cfgApply" type="button">连接并写入配置</button></div>
+      <div class="bar"><div id="cfgFill"></div></div>
+      <p class="status" id="cfgSt" role="status">等待配置</p>
+    </div>
+  </div>
+
   <div class="card" id="unsupported">当前浏览器不支持串口。请在电脑上使用 <b>Chrome</b> 或 <b>Edge</b> 打开本页。</div>
 
   <div class="card" id="patches">
@@ -274,9 +306,25 @@ rep('  #unsupported { display:none; color:var(--red); font-weight:600; }\n',
     '  .cols { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:4px 12px; margin:6px 0 4px; }\n'
     '  .cols label { display:flex; gap:6px; align-items:center; cursor:pointer; }\n'
     '  .cols input { accent-color:var(--cyan); }\n'
-    '  code { background:var(--group); border-radius:5px; padding:1px 5px; font-size:13px; }\n')
+    '  code { background:var(--group); border-radius:5px; padding:1px 5px; font-size:13px; }\n'
+    '  .cfgtabs { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 8px; }\n'
+    '  .cfgtabs button { padding:6px 12px; font:600 12px system-ui,sans-serif; border-radius:9px; border:1px solid var(--group); background:var(--group); color:var(--text); cursor:pointer; }\n'
+    '  .cfgtabs button.on { background:var(--cyan); color:#06121a; border-color:var(--cyan); }\n'
+    '  .cfgrows { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:6px 14px; }\n'
+    '  .cfgr { display:grid; grid-template-columns:1fr auto; gap:4px 8px; align-items:center; padding:6px 8px; border-radius:8px; background:var(--group); }\n'
+    '  .cfgr.changed { outline:1px solid var(--cyan); }\n'
+    '  .cfgr .n { font-weight:600; font-size:13px; }\n'
+    '  .cfgr .n small { display:block; font-weight:400; color:var(--dim); font-size:11px; }\n'
+    '  .cfgr .b { font-size:10px; color:var(--cyan); margin-left:5px; }\n'
+    '  .cfgr select, .cfgextras select, #cfgSearch { background:#111820; color:var(--text); border:1px solid #3a4652; border-radius:7px; padding:5px 7px; font:13px system-ui,sans-serif; max-width:210px; }\n'
+    '  .cfgr.off { opacity:.45; }\n'
+    '  .cfgextras { margin-top:12px; padding-top:10px; border-top:1px solid var(--group); }\n'
+    '  .cfge { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin:6px 0; }\n'
+    '  .cfge .n { font-weight:600; min-width:80px; }\n'
+    '  .cfgchk { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:7px; background:var(--group); font-size:12px; cursor:pointer; }\n'
+    '  .cfgchk input { accent-color:var(--cyan); }\n')
 rep('<html lang="en">', '<html lang="zh-CN">')
-rep('<title>WaveX DM-32 Installer</title>', '<title>WaveX DM-32 1.8 中文版模块刷机（含字库与 CPS）</title>')
+rep('<title>WaveX DM-32 Installer</title>', '<title>WaveX DM-32 1.8 中文版：默认设置配置 + 刷机（含字库与 CPS）</title>')
 
 # ---------- 5) JS: options helpers, image pick, mask patch ----------
 rep('  if (what === "wavex") { img = Uint8Array.from(atob(WAVEX.b64), c => c.charCodeAt(0)); name = "wavex-dm32-" + WAVEX.version + ".bin";\n'
@@ -499,8 +547,10 @@ function openCps() {
 $("btnCps").onclick = openCps;
 '''.replace('__CPS_B64__', cps_b64)
 
+cfg_js = io.open(os.path.join(WORK, 'config_page_js.js'), encoding='utf-8').read().replace('__SETCAT__', catalog)
+assert '</script' not in cfg_js.lower()
 assert s.count('</script>') == 1
-s = s.replace('</script>', font_js + '\n' + cps_launch_js + '\n</script>')
+s = s.replace('</script>', cfg_js + '\n' + font_js + '\n' + cps_launch_js + '\n</script>')
 
 assert s != orig
 with io.open(OUT, 'w', encoding='utf-8', newline='\n') as f:
