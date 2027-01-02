@@ -50,7 +50,7 @@ static struct {
 static const ui_text_id_t grp_name[] = { TXT_SETTINGS_CHANNEL, TXT_SETTINGS_FM, TXT_SETTINGS_DIGITAL, TXT_SETTINGS_DISPLAY, TXT_SETTINGS_POWER, TXT_SETTINGS_SCAN, TXT_SETTINGS_KEYS, TXT_SETTINGS_REGION, TXT_SETTINGS_ABOUT, TXT_SETTINGS_CTCSS, TXT_SETTINGS_DCS, TXT_SETTINGS_QUICK, TXT_SETTINGS_MORE, TXT_SETTINGS_HOMEICON, TXT_SETTINGS_DOCK };// 1.2.1: the last two are pages opened from the FM group, not groups of the first page; 1.8.1zh: [13] [14] the home icons and the dock (from Display & sound)
 static const uint8_t grp_icon[] = { IC_RADIO, IC_FM, IC_P25, IC_WEATHER, IC_TOOLS, IC_GPS, IC_RADIO, IC_ZONES, IC_RADIO };
 static const color_t grp_color[] = { C_BLUE, C_PINK, C_PURPLE, C_ORANGE, C_RED, C_GREEN, C_TEAL, C_TEAL, C_GRAY };
-static const int8_t grp_rows[][18] = {
+static const int16_t grp_rows[][18] = {
 	{ SET_MODE, SET_SQ, SET_STEP, SET_BW, SET_OFFS, SET_AUTOOFS, SET_POWER, SET_HIPOW, SET_TOT, SET_BUSY, -1 },
 #ifdef WAVEX_VOX
 	{ SET_CTCSSM, SET_DCSM, SET_ROGER, SET_ROGLVL, SET_ROGERAPRS, SET_MIC, SET_FMRXG, SET_VOX, SET_MDC, SET_DTMFLEAD, SET_DECODE, -1 },
@@ -90,16 +90,16 @@ static const char *qv_text(int id, const char **val, int *icon, color_t *col)
 	case QV_CC: *col = C_TEAL; put_u(b, rv.cc, 1, ' '); return ui_tr(TXT_PREF_CC);
 	case QV_RPT: *col = C_ORANGE; *val = ui_tr(rpt[radio_repeater_mode_get() % 3]); return ui_tr(TXT_QV_REPEATER);
 	default:
-		if (id >= VI_HOME && id <= VI_HOME_LAST) {	// 1.8.1zh: a home tile, shown or hidden (OK toggles, # all back on)
+		if (id >= VI_HOME && id <= VI_HOME_LAST) {	// 1.8.1zh: a home tile, shown or hidden
 			int i = id - VI_HOME; *icon = IC_CHANNELS; *col = C_GREEN;
-			*val = ui_tr(xbits(197, i, 1) ? TXT_VAL_OFF : TXT_VAL_ON);
+			*val = ui_tr(app_grid_shown(i) ? TXT_VAL_ON : TXT_VAL_OFF);
 			return app_grid_name(i);
 		}
-		if (id >= VD_DOCK && id <= VD_DOCK_LAST) {	// 1.8.1zh: a dock slot (the four at the bottom)
-			int k = id - VD_DOCK; uint8_t v = dock_slot_get(k);
+		if (id >= VD_DOCK && id <= VD_DOCK_LAST) {	// 1.8.1zh: a dock slot (its current function)
+			int k = id - VD_DOCK;
 			*icon = IC_SETTINGS; *col = C_GRAY;
 			char *p = put_s(b, ui_tr(TXT_DOCK_SLOT_PREFIX)); *p++ = (char)('1' + k); *p = 0;
-			return v < dock_cand_n() ? dock_cand_name(v) : ui_tr(TXT_VAL_DEFAULT);
+			return dock_slot_name(k);
 		}
 	}
 	*icon = IC_TOOLS; *col = C_GRAY; return ui_tr(TXT_SETTINGS_MORE);
@@ -127,22 +127,19 @@ static void qv_key(int id, int k)	// P1 / P2 / OK change it, # puts back what th
 	case QV_CC: if (k == K_HASH) radio_quick_clear(); else radio_quick_tscc(rv.ts, (rv.cc + dir + 16) % 16); break;
 	case QV_RPT: radio_repeater_mode(k == K_HASH ? 0 : (radio_repeater_mode_get() + dir + 3) % 3); break;
 	default:
-		// 1.8.1zh: a home tile's show / hide (OK or P1 / P2 toggle it, # puts every one back on)
+		// 1.8.1zh (this round): a home tile's tick box (OK ticks / unticks it, # shows every one)
 		if (id >= VI_HOME && id <= VI_HOME_LAST) {
-			if (k == K_HASH) { for (int i = 0; i < 9; i++) xbits_set(197, i, 1, 0); app_user_hide_set(0); break; }
-			int i = id - VI_HOME, hide = (int)xbits(197, i, 1) ^ 1;
-			xbits_set(197, i, 1, (uint32_t)hide);
-			uint32_t m = 0; for (int q = 0; q < 9; q++) if (xbits(197, q, 1)) m |= 1u << q;
-			app_user_hide_set(m); break;
+			if (k == K_HASH) app_grid_show_all();
+			else if (k == K_OK) app_grid_toggle(id - VI_HOME);
+			break;
 		}
-		// 1.8.1zh: a dock slot (OK or P1 / P2 through the candidates, # back to the built-in one)
+		// 1.8.1zh: a dock slot (P1 / P2 pick its function, # back to the slot's built-in one)
 		if (id >= VD_DOCK && id <= VD_DOCK_LAST) {
 			int s = id - VD_DOCK;
-			if (k == K_HASH) { dock_slot_set(s, 0xFF); break; }
-			int n = dock_cand_n() + 1;	// the candidates, and "Default" last
-			int v = dock_slot_get(s) == 0xFF ? n - 1 : dock_slot_get(s);
-			v = (v + dir + n) % n;
-			dock_slot_set(s, v == n - 1 ? 0xFF : (uint8_t)v); break;
+			if (k == K_HASH) dock_slot_default(s);
+			else if (k == K_P1) dock_slot_step(s, -1);
+			else if (k == K_P2 || k == K_OK) dock_slot_step(s, 1);
+			break;
 		}
 		// More settings
 		if (k == K_HASH) return;
@@ -190,7 +187,7 @@ static const char *set_text(int i, const char **val, int *icon, color_t *col)
 	else if (st->n) *val = ui_setting_value(set_id(i), st->v);
 	else if (set_id(i) == SET_CTCSSM) *val = ui_setting(SET_RTONE)->v || ui_setting(SET_TONE)->v ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF);
 	else if (set_id(i) == SET_DCSM) *val = ui_setting(SET_RDCS)->v || ui_setting(SET_DCS)->v ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF);
-	else if (set_id(i) == SET_HOMEICON) { int n = 0; for (int q = 0; q < app_grid_n(); q++) if (!xbits(197, q, 1)) n++; char *q = put_u(rs, (uint32_t)n, 1, ' '); *q++ = '/'; put_u(q, (uint32_t)app_grid_n(), 1, ' '); *val = rs; }	// 1.8.1zh: how many tiles shown
+	else if (set_id(i) == SET_HOMEICON) { int n = 0; for (int q = 0; q < app_grid_n(); q++) if (app_grid_shown(q)) n++; char *q = put_u(rs, (uint32_t)n, 1, ' '); *q++ = '/'; put_u(q, (uint32_t)app_grid_n(), 1, ' '); *val = rs; }	// 1.8.1zh: how many tiles shown
 	return ui_tr(st->name_id);
 }
 // 1.5 (Discord: "the same font size for all lists"): the rows on screen all in one size, the big one when every name
@@ -201,6 +198,7 @@ static const char *set_text(int i, const char **val, int *icon, color_t *col)
 static int set_fits(const font_t *f, const char *name, const char *val) { return gfx_text_w(f, name) <= 190 - gfx_text_w(&f_small, val) - 8 - 56; }
 static int set_page_small(void)
 {
+	if (settings_view.group == 13 || settings_view.group == 14) return 0;
 	int n = set_n();
 	for (int i = 0; i < n; i++) {
 		const char *val; int icon; color_t col;
@@ -210,10 +208,67 @@ static int set_page_small(void)
 	return 0;
 }
 static void settings_rows(void);
+// 1.8.1zh (this round): the home icons' page is a plain text list with a tick box at the right (OK ticks one), the
+// dock's page four plain rows whose function P1 / P2 pick. Neither shows the coloured icon nor the chevron
+static int cb_in(int x, int y, int w, int h)	// inside a rounded rectangle with 4 px corners
+{
+	if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+	int dx = x < 4 ? 3 - x : x >= w - 4 ? x - (w - 4) : 0;
+	int dy = y < 4 ? 3 - y : y >= h - 4 ? y - (h - 4) : 0;
+	return dx + dy <= 4;
+}
+static const uint32_t tick_mask[9] = {	// the tick in the box, rows j 6..14, bit k in a 20 px box
+	7u << 13, 7u << 12, 7u << 11, 7u << 10, (3u << 4) | (7u << 9),
+	(3u << 5) | (7u << 8), 15u << 6, 3u << 7, 1u << 8,
+};
+static void set_row_plain(int i, int r)
+{
+	int n = set_n(), sel = i == settings_view.selected, last = i + 1 >= n || r + 1 >= ROWS;
+	int y = GRP_Y + r * ROW_H;
+	color_t bg = sel ? C_SELBG : C_CARD, row[208];
+	if (settings_view.group == 13) {	// a home tile: its name, and the box at the right ticked when shown
+		const char *name = app_grid_name(i);
+		const font_t *nf = (unsigned char)name[0] >= 0x80 ? &f_med : &f_small;	// Chinese one size up, as the tiles
+		int on = app_grid_shown(i);
+		gfx_item_t it = { nf, 16, (int16_t)((ROW_H - nf->h) / 2), SEL_TX(C_TEXT, sel), name };
+		for (int line = 0; line < ROW_H; line++) {
+			menu_line(row, line, ROW_H, !r, last, sel);
+			gfx_text_row(row, 6, line, 208, &it, 1);
+			int j = line - 13;	// the 20 x 20 box, rows 13..32, screen x 176..195
+			if (j >= 0 && j < 20) {
+				uint32_t tm = on && j >= 6 && j < 15 ? tick_mask[j - 6] : 0;
+				for (int k = 0; k < 20; k++) {
+					if (!cb_in(k, j, 20, 20)) continue;
+					color_t c;
+					if (on) c = tm >> k & 1 ? C_WHITE : C_BLUE;
+					else c = k >= 2 && k < 18 && j >= 2 && j < 18 && cb_in(k - 2, j - 2, 16, 16) ? bg : C_DIM;
+					row[176 - 6 + k] = c;
+				}
+			}
+			gfx_row(6, y + line, row, 208);
+		}
+		return;
+	}
+	// a dock slot: "Dock n" at the left, the function it holds at the right
+	char lab[32], val[48], *p = put_s(lab, ui_tr(TXT_DOCK_SLOT_PREFIX));
+	*p++ = (char)('1' + i); *p = 0;
+	strncpy(val, dock_slot_name(i), sizeof val - 1); val[sizeof val - 1] = 0;
+	fit_dots(&f_small, val, 118);
+	gfx_item_t it[2] = {
+		{ &f_med, 16, (int16_t)((ROW_H - f_med.h) / 2), SEL_TX(C_TEXT, sel), lab },
+		{ &f_small, (int16_t)(200 - gfx_text_w(&f_small, val)), (int16_t)((ROW_H - f_small.h) / 2), sel ? C_SELTX : C_DIM, val },
+	};
+	for (int line = 0; line < ROW_H; line++) {
+		menu_line(row, line, ROW_H, !r, last, sel);
+		gfx_text_row(row, 6, line, 208, it, 2);
+		gfx_row(6, y + line, row, 208);
+	}
+}
 static void set_row(int i)
 {
 	int r = i - settings_view.top, n = set_n();
 	if (r < 0 || r >= ROWS || i >= n) return;
+	if (settings_view.group == 13 || settings_view.group == 14) { set_row_plain(i, r); return; }
 	if (!settings_view.drawing && set_page_small() != settings_view.small) { settings_rows(); return; }
 	int y = GRP_Y + r * ROW_H, sel = i == settings_view.selected;
 	color_t bg = sel ? C_SELBG : C_CARD;
@@ -289,6 +344,8 @@ static void set_hint(void)	// the keys, under the rows (1.5: the Time zone row's
 		settings_view.group == QGRP && id == QV_TG ? ui_tr(TXT_SET_HINT_QV_TG) :	// (PR #153: Quick settings)
 		settings_view.group == QGRP && id == QV_MORE ? ui_tr(TXT_SET_HINT_QV_MORE) :
 		settings_view.group == QGRP ? ui_tr(TXT_SET_HINT_QV_CHANGE) :
+		settings_view.group == 13 ? ui_tr(TXT_SET_HINT_HOMEICON) :
+		settings_view.group == 14 ? ui_tr(TXT_SET_HINT_DOCK) :
 		id == SV_LANGUAGE ? ui_tr(TXT_SETTINGS_LANGUAGE_HINT) :
 		id == SET_TZ ? ui_tr(TXT_SET_HINT_TZ) :
 		id == SET_APRSF ? ui_tr(TXT_SET_HINT_APRSF) :
@@ -358,8 +415,12 @@ void settings_key(int k)
 		}
 		if (id >= QV_TG) { qv_key(id, k); return; }	// (PR #153)
 		setting_t *s = ui_setting(id);
-		if (id == SET_HOMEICON || id == SET_DOCKC) {	// 1.8.1zh: their own pages (the tiles, the dock's slots)
-			if (k == K_HASH) { if (id == SET_HOMEICON) { for (int i = 0; i < 9; i++) xbits_set(197, i, 1, 0); app_user_hide_set(0); set_row(settings_view.selected); } return; }
+		if (id == SET_HOMEICON || id == SET_DOCKC) {	// 1.8.1zh: their own pages (the home tiles, the dock's slots)
+			if (k == K_HASH) {
+				if (id == SET_HOMEICON) { app_grid_show_all(); set_row(settings_view.selected); }
+				else for (int s = 0; s < 4; s++) dock_slot_default(s);
+				return;
+			}
 			if (k == K_P1) return;
 			settings_view.previous_group = settings_view.group; settings_view.previous_row = settings_view.selected; settings_view.previous_top = settings_view.top;
 			settings_view.group = 13 + (id == SET_DOCKC); settings_view.selected = settings_view.top = 0; settings_draw(); return;

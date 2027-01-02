@@ -19,6 +19,7 @@
 #include "route.h"
 #include "settings.h"
 #include "ui.h"
+#include "zh.h"
 #include "language.h"
 
 static int tool_i;
@@ -142,15 +143,57 @@ static const uint8_t qa_actions[] = {
 #define QA_PAGE 9
 #define QA_NPAGES ((NQA + QA_PAGE - 1) / QA_PAGE)
 static int qa_sel, qa_page;
-static void qa_label(int a, char *b) { char *p = put_s(b, ui_setting_value(SET_SK1K, a)); fit_dots(&f_small, b, 62); (void)p; }
+// 1.8.1zh (this round): the words wrap inside their cell (up to three lines, ".." when more), never past its edge
+#define QA_W 60
+static int qa_wrap(const font_t *f, const char *s, char out[3][24])
+{
+	int n = 0;
+	while (*s && n < 3) {
+		while (*s == ' ') s++;
+		if (!*s) break;
+		int len = 0, sp = 0;
+		const char *p = s;
+		while (*p) {
+			const char *q = p; uint32_t cp;
+			int gb = zh_next(&q, &cp), cl = (int)(q - p);
+			char t[24];
+			if (len + cl > 22) break;
+			memcpy(t, s, (size_t)(len + cl)); t[len + cl] = 0;
+			if (len > 0 && gfx_text_w(f, t) > QA_W) break;
+			len += cl; p = q;
+			if (!gb && cp == ' ') sp = len;
+		}
+		if (!len) { const char *q = s; uint32_t cp; zh_next(&q, &cp); len = (int)(q - s); p = q; }	// one wide char alone
+		if (*p && sp > 0 && sp < len) { len = sp; p = s + len; }
+		memcpy(out[n], s, (size_t)len); out[n][len] = 0; n++;
+		s = p;
+	}
+	if (*s && n == 3) {	// more than three lines: the last ends with ".."
+		char *t = out[2]; int l = (int)strlen(t);
+		while (l > 0 && (l + 2 >= 24 || gfx_text_w(f, t) + gfx_text_w(f, "..") > QA_W)) {
+			l--;
+			if (l > 0 && (uint8_t)t[l - 1] >= 0xA1) l--;
+			t[l] = 0;
+		}
+		if (l + 2 < 24) { t[l] = '.'; t[l + 1] = '.'; t[l + 2] = 0; }
+	}
+	return n;
+}
 static void qa_cell(int i)	// cell i of the page, painted whole (the selected one in the selection's colours)
 {
 	int a = qa_page * QA_PAGE + i, sel = i == qa_sel;
-	if (a >= NQA) { gfx_fill(8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, C_BG); return; }
-	char b[24]; qa_label(qa_actions[a], b);
-	int w = gfx_text_w(&f_small, b);
-	gfx_round(8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, 10, sel ? C_SELBG : C_CARD, C_BG);
-	gfx_text_box(&f_small, 8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, (66 - w) / 2, 24, b, sel ? C_SELTX : C_TEXT, sel ? C_SELBG : C_CARD);
+	int x = 8 + (i % 3) * 70 - 3, y = 44 + (i / 3) * 62 - 3;
+	if (a >= NQA) { gfx_fill(x, y, 66, 58, C_BG); return; }
+	char b[32], lines[3][24];
+	put_s(b, ui_setting_value(SET_SK1K, qa_actions[a]));
+	int nl = qa_wrap(&f_small, b, lines);
+	color_t card = sel ? C_SELBG : C_CARD, fg = sel ? C_SELTX : C_TEXT;
+	int ty = (58 - nl * f_small.h) / 2;
+	if (ty < 0) ty = 0;
+	gfx_item_t it[3];
+	for (int l = 0; l < nl; l++)
+		it[l] = (gfx_item_t){ &f_small, (int16_t)(x + (66 - gfx_text_w(&f_small, lines[l])) / 2), (int16_t)(y + ty + l * f_small.h), fg, lines[l] };
+	gfx_text_round(x, y, 66, 58, 10, card, C_BG, it, nl);
 }
 static void qa_run(int a) { ui_open_home(); ui_key_job(a); }	// home first, then the job runs there
 void qa_list(void) { qa_sel = 0; qa_page = 0; }	// (A_QAPICK opens the grid: no list)

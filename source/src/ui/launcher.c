@@ -46,16 +46,15 @@ static const app_t tapps[] = {
 	{ TXT_APP_TOOLS, IC_TOOLS, C_GRAY, A_TOOLS },	// "More tools": the old Tools list (graph, tone scan, Morse, ...)
 };
 static const app_t dock0[] = {
-	{ TXT_APP_CALL, IC_PHONE, C_GREEN, A_CALL }, { TXT_APP_MESSAGES, IC_MAIL, C_GREEN, A_MSGS },	// 1.8.1zh: Messages where the Text bubble was
+	{ TXT_APP_CALL, IC_PHONE, C_GREEN, A_CALL }, { TXT_APP_TEXT, IC_CHAT, C_PURPLE, A_TEXT },	// 1.8.1zh: the built-ins as before (Call, Text)
 	{ TXT_APP_RADIO, IC_RADIO, C_BLUE, A_NONE },
 	{ TXT_APP_SETUP, IC_SETTINGS, C_GRAY, A_NONE },
 };
-// 1.8.1zh (this round): the dock's four slots are the user's (Settings > Display & sound > Dock, one page a slot):
-// each slot is the built-in one (0xFF) or one of the candidates below — the four built-ins first, then the apps'
-// and the Tools grid's tiles. Kept in saved.x[198..201] (launcher_apply_saved, at power-on)
+// 1.8.1zh (this round): a dock slot is the built-in one (0 = untouched: Call, Text, Radio, Settings) or one of the
+// desktop icons' functions: the main grid's and the Tools grid's tiles (the candidates below). Kept at
+// saved.x[207..210] as index + 1, 0 the built-in one; the home icons' hide mask at saved.x[205..206] (x[197..201]
+// were taken by the PIN at x[200..204] and old bytes)
 static const app_t dock_cands[] = {
-	{ TXT_APP_CALL, IC_PHONE, C_GREEN, A_CALL }, { TXT_APP_MESSAGES, IC_MAIL, C_GREEN, A_MSGS },
-	{ TXT_APP_RADIO, IC_RADIO, C_BLUE, A_NONE }, { TXT_APP_SETUP, IC_SETTINGS, C_GRAY, A_NONE },
 	{ TXT_APP_DIGITAL, IC_P25, C_PURPLE, A_DV }, { TXT_APP_ZONES, IC_ZONES, C_TEAL, A_ZONES },
 	{ TXT_APP_CHANNELS, IC_CHANNELS, C_GREEN, A_CHANNELS }, { TXT_APP_RECENT, IC_RECENT, C_ORANGE, A_RECENT },
 	{ TXT_APP_APRS, IC_APRS, C_GREEN, A_APRS }, { TXT_APP_GAMES, IC_GAME, C_GREEN, A_GAME },
@@ -68,7 +67,6 @@ static const app_t dock_cands[] = {
 	{ TXT_APP_SCOPE, IC_SCOPE, C_GREEN, A_SCOPE }, { TXT_APP_SCAN, IC_SCAN, C_RED, A_SCAN },
 	{ TXT_APP_SAT, IC_SAT, C_ORANGE, A_SAT },
 	{ TXT_APP_TOOLS, IC_TOOLS, C_GRAY, A_TOOLS },
-	{ TXT_APP_CONTACTS, IC_CONTACTS, C_GREEN, A_CONTACTS }, { TXT_APP_MESSAGES, IC_CHAT, C_GREEN, A_TEXT },
 };
 #define NDOCK0 ((int)(sizeof dock0 / sizeof dock0[0]))
 #define NCANDS ((int)(sizeof dock_cands / sizeof dock_cands[0]))
@@ -94,18 +92,29 @@ static void vis_init(void) { int N = grid_n(); launcher.visible_count = 0; for (
 #define NPAGES ((NV + PAGE - 1) / PAGE)
 
 // 1.8.1zh (this round): the grid's and the dock's user configuration, shared with the Settings pages
-int dock_cand_n(void) { return NCANDS; }
-const char *dock_cand_name(int v) { return ui_tr(dock_cands[v].name_id); }
-uint8_t dock_slot_get(int k) { return dock_cfg[k]; }
-void dock_slot_set(int k, uint8_t v) { dock_cfg[k] = v; saved.x[198 + k] = v; settings_dirty(); }
 int app_grid_n(void) { return NAPPS; }
 const char *app_grid_name(int i) { return ui_tr(apps[i].name_id); }
+int app_grid_shown(int i) { return i >= 0 && i < NAPPS && !(user_hide >> i & 1); }
+void app_grid_toggle(int i) { if (i >= 0 && i < NAPPS) app_user_hide_set(user_hide ^ (1u << i)); }
+void app_grid_show_all(void) { app_user_hide_set(0); }
 uint32_t app_user_hide(void) { return user_hide; }
-void app_user_hide_set(uint32_t m) { user_hide = m; xbits_set(197, 0, 9, m); launcher_reset_selection(); }	// the grid draws again with it
-void launcher_apply_saved(void)		// 1.8.1zh: the icons' mask and the dock's slots, kept in saved.x[197..201]
+void app_user_hide_set(uint32_t m) { user_hide = m & ((1u << NAPPS) - 1); xbits_set(205, 0, 9, user_hide); settings_dirty(); launcher_reset_selection(); }	// the grid draws again with it
+const char *dock_slot_name(int k) { uint8_t v = dock_cfg[k]; return ui_tr(v < NCANDS ? dock_cands[v].name_id : dock0[k].name_id); }
+void dock_slot_step(int k, int dir)	// through the candidates and the built-in one (0)
 {
-	user_hide = xbits(197, 0, 9) & ((1u << NAPPS) - 1);
-	for (int k = 0; k < 4; k++) { uint8_t v = saved.x[198 + k]; dock_cfg[k] = v < NCANDS ? v : 0xFF; }
+	int n = NCANDS + 1, v = dock_cfg[k] < NCANDS ? (int)dock_cfg[k] + 1 : 0;
+	v = (v + dir + n) % n;
+	dock_cfg[k] = v ? (uint8_t)(v - 1) : 0xFF;
+	saved.x[207 + k] = (uint8_t)v;
+	settings_dirty();
+}
+void dock_slot_default(int k) { dock_cfg[k] = 0xFF; saved.x[207 + k] = 0; settings_dirty(); }
+void launcher_apply_saved(void)		// 1.8.1zh: the icons' mask and the dock's slots, kept in saved.x[205..210]
+{
+	uint32_t m = xbits(205, 0, 9) & ((1u << NAPPS) - 1);
+	if (m == (1u << NAPPS) - 1) m = 0;	// (all hidden reads as none: the grid shows all anyway)
+	user_hide = m;
+	for (int k = 0; k < 4; k++) { uint8_t v = saved.x[207 + k]; dock_cfg[k] = v >= 1 && v <= NCANDS ? (uint8_t)(v - 1) : 0xFF; }
 	launcher.visible_count = -1;
 }
 
@@ -183,6 +192,7 @@ void apps_draw(void)
 }
 
 
+static void dock_run(int k);
 void ui_demo_open(int i)
 {
 	if (i == 999) { ui_open_about(); return; }	// tests: the About screen (EA7JRS)
@@ -196,24 +206,36 @@ void ui_demo_open(int i)
 	if (i < 0 || i == NAPPS + 2) { ui_open_home(); return; }
 	if (i >= NAPPS + 4) return;
 	launcher.selected = i;
-	if (i == NAPPS + 3) { ui_open_settings_root(); }
-	else open_app(i < NAPPS ? apps[i].id : dock_at(i - NAPPS)->id);
+	if (i >= NAPPS) { dock_run(i - NAPPS); return; }
+	open_app(apps[i].id);
 }
 static void grid_set(int tools)	// 1.8.1zh: the apps grid or the Tools grid (the same 3 x 3 and dock, its own tiles)
 {
 	launcher.tools = tools; launcher.selected = 0; launcher.last_page = -1; launcher.visible_count = -1;
 	apps_draw();
 }
+// 1.8.1zh (this round): a dock slot runs what it holds (the built-in by default, else the chosen candidate)
+static void dock_run(int k)
+{
+	if (dock_cfg[k] < NCANDS) {	// a desktop icon's function
+		int id = dock_cands[dock_cfg[k]].id;
+		if (id == A_TOOLSG) { grid_set(1); return; }	// the Tools grid
+		open_app((ui_app_t)id);
+		return;
+	}
+	if (k == 2) { ui_open_home(); return; }			// built-ins: Call, Text, Radio (home), Settings
+	if (k == 3) { ui_open_settings_root(); return; }
+	open_app((ui_app_t)dock0[k].id);
+}
 void apps_key(int k)
 {
 	int old = launcher.selected, page = launcher.selected < NV ? launcher.selected / PAGE : (launcher.last_page < 0 ? 0 : launcher.last_page);
 	if (k == K_BACK) { if (launcher.tools) { grid_set(0); return; } ui_open_home(); return; }	// 1.8.1zh: back out of the Tools grid to the apps
 	if (k == K_OK) {
-		if (launcher.selected == NV + 3) { ui_open_settings_root(); }
-		else if (launcher.selected == NV + 2) { ui_open_home(); }	// RADIO: back home
-		else { int id = launcher.selected < NV ? APP(launcher.selected).id : dock_at(launcher.selected - NV)->id;
-			if (id == A_TOOLSG) { grid_set(1); return; }	// 1.8.1zh: the Tools grid
-			open_app(id); }
+		if (launcher.selected >= NV) { dock_run(launcher.selected - NV); return; }
+		int id = APP(launcher.selected).id;
+		if (id == A_TOOLSG) { grid_set(1); return; }	// 1.8.1zh: the Tools grid
+		open_app(id);
 		return;
 	}
 	if (k >= K_1 && k <= K_9) {
