@@ -29,15 +29,20 @@ const res = vm.runInContext(`
   }
   const E = SETCAT.extras;
   const b3 = new Uint8Array(SETCAT.size);
-  cfgVal = cfgFactory(); cfgVal.LANG = 2; cfgVal.HOME_HIDE = 0x0A; cfgVal.DOCK2 = 7; cfgVal.TRIM10 = -3;
+  cfgVal = cfgFactory(); cfgVal.LANG = 2; cfgVal.HOME_HIDE = 0x0A; cfgVal.DOCK2 = 10; cfgVal.TRIM10 = -3;
   cfgToBlock(b3, "all");
+  const dockRound = cfgDockFromByte(2, b3[E.dock_slots.off + 2]) === 10 ? "ok" : "bad";
+  const b4 = new Uint8Array(SETCAT.size);
+  cfgVal = cfgFactory(); cfgVal.DOCK0 = 0; cfgVal.DOCK1 = 1; cfgVal.DOCK2 = 12; cfgVal.DOCK3 = 3;
+  cfgToBlock(b4, "all");
+  const cnDock = [0,1,2,3].map(k => b4[E.dock_slots.off + k]).join(",");
   const t = cfgGetByte(b3, E.trim_tenths.off, 0, 5);
   "rows=" + SETCAT.rows.length + " roundtrip=" + roundtrip + " fieldcheck=" + checks.length +
     " LANG=" + cfgGetByte(b3, E.language.off, 5, 3) +
     " HOME=" + cfgGetByte(b3, E.home_icons.off, 0, 9) +
-    " DOCK2=" + b3[E.dock_slots.off + 2] +
+    " DOCK2=" + b3[E.dock_slots.off + 2] + " dockRound=" + dockRound + " cnDock=" + cnDock +
     " TRIM10=" + (t >= 16 ? t - 32 : t) +
     (checks.length ? " FAIL: " + checks.slice(0, 8).join(", ") : "");
 `, sandbox);
 console.log(res);
-if (!res.includes('roundtrip=OK fieldcheck=0') || !res.includes('LANG=2 HOME=10 DOCK2=7 TRIM10=-3')) process.exit(1);
+if (!res.includes('roundtrip=OK fieldcheck=0') || !res.includes('LANG=2 HOME=10 DOCK2=7 dockRound=ok cnDock=0,0,9,0 TRIM10=-3')) process.exit(1);

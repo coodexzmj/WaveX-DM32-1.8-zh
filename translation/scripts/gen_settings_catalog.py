@@ -142,7 +142,7 @@ catalog = dict(
     extras=dict(
         language=dict(name='界面语言', off=2011, bits=[5, 3], values=['随固件默认', 'English', '简体中文'], **{'def': 0}),
         home_icons=dict(name='主页图标', off=2039, bits=[0, 9], names=app_names, **{'def': 0}),
-        dock_slots=dict(name='底部菜单', off=2041, count=4, names=dock_defaults + dock_names, **{'def': [0, 0, 0, 0]}),
+        dock_slots=dict(name='底部菜单', off=2041, count=4, names=dock_defaults + dock_names, **{'def': [0, 1, 2, 3]}),
         trim_tenths=dict(name='频偏微调 (0.1 ppm)', off=1911, bits=[0, 5], signed=True, **{'def': 0}),
     ),
 )

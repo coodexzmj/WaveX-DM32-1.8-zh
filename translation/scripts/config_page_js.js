@@ -7,7 +7,7 @@ function cfgFactory() {
   const v = {};
   for (const r of SETCAT.rows) if (r.n > 0) v[r.key] = r['def'];
   v.LANG = 0; v.HOME_HIDE = 0; v.TRIM10 = 0;
-  for (let k = 0; k < 4; k++) v['DOCK' + k] = 0;
+  for (let k = 0; k < 4; k++) v['DOCK' + k] = k;   // each slot's built-in (0 -> dock0[k])
   return v;
 }
 function cfgCN() {
@@ -90,9 +90,13 @@ function cfgRenderExtras() {
   h += '<div class="cfge"><span class="n">' + cfgEsc(E.dock_slots.name) + '</span>';
   for (let k = 0; k < 4; k++) {
     h += '<select id="cfgDock' + k + '">';
-    E.dock_slots.names.forEach((nm, i) => { h += '<option value="' + i + '"' + (cfgVal['DOCK' + k] === i ? ' selected' : '') + '>' + (k + 1) + ': ' + cfgEsc(nm) + '</option>'; });
+    E.dock_slots.names.forEach((nm, i) => {
+      const dis = i < 4 && i !== k ? ' disabled' : '';   // built-ins are bound to their own slot in the firmware
+      h += '<option value="' + i + '"' + (cfgVal['DOCK' + k] === i ? ' selected' : '') + dis + '>' + (k + 1) + ': ' + cfgEsc(nm) + '</option>';
+    });
     h += '</select>';
   }
+  h += '<span class="small">0-3 为各槽位原内置项；4 起为桌面图标功能</span>';
   h += '</div>';
   h += '<div class="cfge"><span class="n">' + cfgEsc(E.trim_tenths.name) + '</span><select id="cfgTrim10">';
   for (let i = -9; i <= 9; i++) h += '<option value="' + i + '"' + (cfgVal.TRIM10 === i ? ' selected' : '') + '>' + (i > 0 ? '+' : '') + i + '</option>';
@@ -213,6 +217,9 @@ function cfgSetByte(blk, off, bit, n, v) {
     if ((v >> i) & 1) blk[at] |= m; else blk[at] &= ~m;
   }
 }
+// firmware: x[180+k] = 0 -> built-in dock0[k], 1..20 -> dock_cands[v-1]; config JSON: 0..3 built-ins, 4..23 candidates
+function cfgDockToByte(k, v) { return v === k ? 0 : (v >= 4 ? v - 3 : 0); }
+function cfgDockFromByte(k, b) { return b === 0 ? k : b + 3; }
 function cfgFromBlock(blk) {
   for (const r of SETCAT.rows) {
     if (!r.n || r.inactive) continue;
@@ -222,7 +229,7 @@ function cfgFromBlock(blk) {
   const E = SETCAT.extras;
   cfgVal.LANG = cfgGetByte(blk, E.language.off, E.language.bits[0], E.language.bits[1]);
   cfgVal.HOME_HIDE = cfgGetByte(blk, E.home_icons.off, E.home_icons.bits[0], E.home_icons.bits[1]) & 0x1FF;
-  for (let k = 0; k < 4; k++) cfgVal['DOCK' + k] = blk[E.dock_slots.off + k];
+  for (let k = 0; k < 4; k++) cfgVal['DOCK' + k] = cfgDockFromByte(k, blk[E.dock_slots.off + k]);
   let t = cfgGetByte(blk, E.trim_tenths.off, E.trim_tenths.bits[0], E.trim_tenths.bits[1]);
   if (t >= 16) t -= 32;
   cfgVal.TRIM10 = t >= -9 && t <= 9 ? t : 0;
@@ -242,7 +249,7 @@ function cfgToBlock(blk, scope) {
     let hide = cfgVal.HOME_HIDE & 0x1FF;
     if (hide === 0x1FF) hide = 0;
     cfgSetByte(blk, E.home_icons.off, E.home_icons.bits[0], E.home_icons.bits[1], hide);
-    for (let k = 0; k < 4; k++) blk[E.dock_slots.off + k] = cfgVal['DOCK' + k] % E.dock_slots.names.length;
+    for (let k = 0; k < 4; k++) blk[E.dock_slots.off + k] = cfgDockToByte(k, cfgVal['DOCK' + k]);
     cfgSetByte(blk, E.trim_tenths.off, E.trim_tenths.bits[0], E.trim_tenths.bits[1], ((cfgVal.TRIM10 % 32) + 32) % 32);
   }
   return blk;
