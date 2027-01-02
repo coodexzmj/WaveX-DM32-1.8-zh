@@ -13,6 +13,7 @@
 #include "format.h"
 #include "gps.h"
 #include "icons.h"
+#include "launcher.h"		// 1.8.1zh: the home icons' mask and the dock's slots (launcher.c)
 #include "mini.h"
 #include "overlay.h"
 #include "preferences.h"
@@ -28,6 +29,9 @@
 #define QGRP 11		// Quick settings (remko janse, PR #153; a key action, SK2 held on a new radio): the channel's own rows first
 #define QGRP2 12	// its "More settings": GPS, cable, power ... (the same for every mode)
 enum { QV_TG = 200, QV_TS, QV_CC, QV_RPT, QV_MORE };	// rows that are not Settings rows (the channel's talk group, for now ...)
+// 1.8.1zh (this round): the home grid's icons (one row a tile, OK toggles it) and the dock's four slots (OK or
+// P1 / P2 through the candidates, # back to the built-in one). Their pages are groups 13 and 14
+enum { VI_HOME = 230, VI_HOME_LAST = VI_HOME + 8, VD_DOCK = 240, VD_DOCK_LAST = VD_DOCK + 3 };
 enum { SV_LANGUAGE = 120 };
 static struct {
 	int group, group_top, selected, top;
@@ -43,18 +47,18 @@ static struct {
 #define GRP_Y 52
 
 // Settings come in groups: the first page lists them (Channel, FM, DMR ...), OK opens one
-static const ui_text_id_t grp_name[] = { TXT_SETTINGS_CHANNEL, TXT_SETTINGS_FM, TXT_SETTINGS_DIGITAL, TXT_SETTINGS_DISPLAY, TXT_SETTINGS_POWER, TXT_SETTINGS_SCAN, TXT_SETTINGS_KEYS, TXT_SETTINGS_REGION, TXT_SETTINGS_ABOUT, TXT_SETTINGS_CTCSS, TXT_SETTINGS_DCS, TXT_SETTINGS_QUICK, TXT_SETTINGS_MORE };// 1.2.1: the last two are pages opened from the FM group, not groups of the first page
+static const ui_text_id_t grp_name[] = { TXT_SETTINGS_CHANNEL, TXT_SETTINGS_FM, TXT_SETTINGS_DIGITAL, TXT_SETTINGS_DISPLAY, TXT_SETTINGS_POWER, TXT_SETTINGS_SCAN, TXT_SETTINGS_KEYS, TXT_SETTINGS_REGION, TXT_SETTINGS_ABOUT, TXT_SETTINGS_CTCSS, TXT_SETTINGS_DCS, TXT_SETTINGS_QUICK, TXT_SETTINGS_MORE, TXT_SETTINGS_HOMEICON, TXT_SETTINGS_DOCK };// 1.2.1: the last two are pages opened from the FM group, not groups of the first page; 1.8.1zh: [13] [14] the home icons and the dock (from Display & sound)
 static const uint8_t grp_icon[] = { IC_RADIO, IC_FM, IC_P25, IC_WEATHER, IC_TOOLS, IC_GPS, IC_RADIO, IC_ZONES, IC_RADIO };
 static const color_t grp_color[] = { C_BLUE, C_PINK, C_PURPLE, C_ORANGE, C_RED, C_GREEN, C_TEAL, C_TEAL, C_GRAY };
 static const int8_t grp_rows[][18] = {
 	{ SET_MODE, SET_SQ, SET_STEP, SET_BW, SET_OFFS, SET_AUTOOFS, SET_POWER, SET_HIPOW, SET_TOT, SET_BUSY, -1 },
 #ifdef WAVEX_VOX
-	{ SET_CTCSSM, SET_DCSM, SET_ROGER, SET_ROGLVL, SET_MIC, SET_FMRXG, SET_VOX, SET_MDC, SET_DTMFLEAD, SET_DECODE, -1 },
+	{ SET_CTCSSM, SET_DCSM, SET_ROGER, SET_ROGLVL, SET_ROGERAPRS, SET_MIC, SET_FMRXG, SET_VOX, SET_MDC, SET_DTMFLEAD, SET_DECODE, -1 },
 #else	// 1.5: no VOX for now (it is being reworked on the mic level the factory program reads)
-	{ SET_CTCSSM, SET_DCSM, SET_ROGER, SET_ROGLVL, SET_MIC, SET_FMRXG, SET_MDC, SET_DTMFLEAD, SET_DECODE, -1 },	// 1.7: Decoders here (DTMF, MDC-1200, Morse: FM)
+	{ SET_CTCSSM, SET_DCSM, SET_ROGER, SET_ROGLVL, SET_ROGERAPRS, SET_MIC, SET_FMRXG, SET_MDC, SET_DTMFLEAD, SET_DECODE, -1 },	// 1.7: Decoders here (DTMF, MDC-1200, Morse: FM); 1.8.1zh: the end tone's APRS
 #endif
 	{ SET_CC, SET_TS, SET_TG, SET_TRUNK, SET_ROAM, SET_ROAMLVL, SET_ROAMT, SET_PERMIT, SET_MICD, SET_DLEVEL, SET_DRXG, SET_CALLCH, SET_SHAREPOS, SET_TALIAS, SET_DREPLY, SET_TXTFMT, -1 },
-	{ SET_THEME, SET_BRIGHT, SET_LIGHT, SET_DIM, SET_LED, SET_HOURS, SET_TZ, SET_BOOTSND, SET_ENDBEEP, SET_BEEPLVL, SET_PAGERMODE, SET_PAGEALERT, SET_ZCARD, SV_LANGUAGE, -1 },
+	{ SET_THEME, SET_BRIGHT, SET_LIGHT, SET_DIM, SET_LED, SET_HOURS, SET_TZ, SET_BOOTSND, SET_BOOTMEL, SET_ENDBEEP, SET_BEEPLVL, SET_PAGERMODE, SET_PAGEALERT, SET_ZCARD, SET_HOMEICON, SET_DOCKC, SV_LANGUAGE, -1 },
 	{ SET_AUTOLOCK, SET_PIN, SET_APO, SET_SLEEP, SET_SAVER, SET_WDOG, SET_LATCH, SET_BTRIM, -1 },
 	{ SET_SCANRES, SET_SCANALL, SET_PRIOW, SET_SCANBOOT, SET_WXALERT, SET_TRACK, SET_SATALARM, SET_WIDERX, SET_TRIM, SET_GPS, SET_TEXTBG, SET_PORT, SET_KISSF, -1 },
 	{ SET_SK1K, SET_SK2, SET_SK1L, SET_SK2L, SET_P1K, SET_P1L, SET_P2K, SET_P2L, SET_STARK, SET_STARL, SET_HASHK, -1 },	// 1.8.1zh: every key's short and long job; * too; the # hold is the quick-action picker (not assignable)
@@ -64,6 +68,8 @@ static const int8_t grp_rows[][18] = {
 	{ SET_RDCS, SET_DCS, -1 },		// [NGRP + 1]: the DCS page
 	{ -1 },					// [QGRP]: Quick settings (settings_view.quick_rows: made when it opens, PR #153)
 	{ SET_GPS, SET_PORT, SET_POWER, SET_BW, SET_LIGHT, SET_APO, SET_BRIGHT, -1 },	// [QGRP2]: More settings
+	{ VI_HOME + 0, VI_HOME + 1, VI_HOME + 2, VI_HOME + 3, VI_HOME + 4, VI_HOME + 5, VI_HOME + 6, VI_HOME + 7, VI_HOME + 8, -1 },	// [13]: the home grid's icons (OK toggles one)
+	{ VD_DOCK + 0, VD_DOCK + 1, VD_DOCK + 2, VD_DOCK + 3, -1 },	// [14]: the dock's four slots
 };
 #define NGRP 9
 // settings_view.group -1: the group list; else the open group (settings_view.group_top: where the list was)
@@ -83,6 +89,18 @@ static const char *qv_text(int id, const char **val, int *icon, color_t *col)
 	case QV_TS: put_s(b, rv.ts == 2 ? "TS 2" : "TS 1"); return ui_tr(TXT_PREF_TS);
 	case QV_CC: *col = C_TEAL; put_u(b, rv.cc, 1, ' '); return ui_tr(TXT_PREF_CC);
 	case QV_RPT: *col = C_ORANGE; *val = ui_tr(rpt[radio_repeater_mode_get() % 3]); return ui_tr(TXT_QV_REPEATER);
+	default:
+		if (id >= VI_HOME && id <= VI_HOME_LAST) {	// 1.8.1zh: a home tile, shown or hidden (OK toggles, # all back on)
+			int i = id - VI_HOME; *icon = IC_CHANNELS; *col = C_GREEN;
+			*val = ui_tr(xbits(197, i, 1) ? TXT_VAL_OFF : TXT_VAL_ON);
+			return app_grid_name(i);
+		}
+		if (id >= VD_DOCK && id <= VD_DOCK_LAST) {	// 1.8.1zh: a dock slot (the four at the bottom)
+			int k = id - VD_DOCK; uint8_t v = dock_slot_get(k);
+			*icon = IC_SETTINGS; *col = C_GRAY;
+			char *p = put_s(b, ui_tr(TXT_DOCK_SLOT_PREFIX)); *p++ = (char)('1' + k); *p = 0;
+			return v < dock_cand_n() ? dock_cand_name(v) : ui_tr(TXT_VAL_DEFAULT);
+		}
 	}
 	*icon = IC_TOOLS; *col = C_GRAY; return ui_tr(TXT_SETTINGS_MORE);
 }
@@ -108,7 +126,25 @@ static void qv_key(int id, int k)	// P1 / P2 / OK change it, # puts back what th
 	case QV_TS: if (k == K_HASH) radio_quick_clear(); else radio_quick_tscc(rv.ts == 2 ? 1 : 2, rv.cc); break;
 	case QV_CC: if (k == K_HASH) radio_quick_clear(); else radio_quick_tscc(rv.ts, (rv.cc + dir + 16) % 16); break;
 	case QV_RPT: radio_repeater_mode(k == K_HASH ? 0 : (radio_repeater_mode_get() + dir + 3) % 3); break;
-	default:	// More settings
+	default:
+		// 1.8.1zh: a home tile's show / hide (OK or P1 / P2 toggle it, # puts every one back on)
+		if (id >= VI_HOME && id <= VI_HOME_LAST) {
+			if (k == K_HASH) { for (int i = 0; i < 9; i++) xbits_set(197, i, 1, 0); app_user_hide_set(0); break; }
+			int i = id - VI_HOME, hide = (int)xbits(197, i, 1) ^ 1;
+			xbits_set(197, i, 1, (uint32_t)hide);
+			uint32_t m = 0; for (int q = 0; q < 9; q++) if (xbits(197, q, 1)) m |= 1u << q;
+			app_user_hide_set(m); break;
+		}
+		// 1.8.1zh: a dock slot (OK or P1 / P2 through the candidates, # back to the built-in one)
+		if (id >= VD_DOCK && id <= VD_DOCK_LAST) {
+			int s = id - VD_DOCK;
+			if (k == K_HASH) { dock_slot_set(s, 0xFF); break; }
+			int n = dock_cand_n() + 1;	// the candidates, and "Default" last
+			int v = dock_slot_get(s) == 0xFF ? n - 1 : dock_slot_get(s);
+			v = (v + dir + n) % n;
+			dock_slot_set(s, v == n - 1 ? 0xFF : (uint8_t)v); break;
+		}
+		// More settings
 		if (k == K_HASH) return;
 		settings_view.quick_more_row = settings_view.selected; settings_view.quick_more_top = settings_view.top; settings_view.group = QGRP2; settings_view.selected = settings_view.top = 0; settings_draw(); return;
 	}
@@ -154,6 +190,7 @@ static const char *set_text(int i, const char **val, int *icon, color_t *col)
 	else if (st->n) *val = ui_setting_value(set_id(i), st->v);
 	else if (set_id(i) == SET_CTCSSM) *val = ui_setting(SET_RTONE)->v || ui_setting(SET_TONE)->v ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF);
 	else if (set_id(i) == SET_DCSM) *val = ui_setting(SET_RDCS)->v || ui_setting(SET_DCS)->v ? ui_tr(TXT_VAL_ON) : ui_tr(TXT_VAL_OFF);
+	else if (set_id(i) == SET_HOMEICON) { int n = 0; for (int q = 0; q < app_grid_n(); q++) if (!xbits(197, q, 1)) n++; char *q = put_u(rs, (uint32_t)n, 1, ' '); *q++ = '/'; put_u(q, (uint32_t)app_grid_n(), 1, ' '); *val = rs; }	// 1.8.1zh: how many tiles shown
 	return ui_tr(st->name_id);
 }
 // 1.5 (Discord: "the same font size for all lists"): the rows on screen all in one size, the big one when every name
@@ -321,6 +358,12 @@ void settings_key(int k)
 		}
 		if (id >= QV_TG) { qv_key(id, k); return; }	// (PR #153)
 		setting_t *s = ui_setting(id);
+		if (id == SET_HOMEICON || id == SET_DOCKC) {	// 1.8.1zh: their own pages (the tiles, the dock's slots)
+			if (k == K_HASH) { if (id == SET_HOMEICON) { for (int i = 0; i < 9; i++) xbits_set(197, i, 1, 0); app_user_hide_set(0); set_row(settings_view.selected); } return; }
+			if (k == K_P1) return;
+			settings_view.previous_group = settings_view.group; settings_view.previous_row = settings_view.selected; settings_view.previous_top = settings_view.top;
+			settings_view.group = 13 + (id == SET_DOCKC); settings_view.selected = settings_view.top = 0; settings_draw(); return;
+		}
 		if (id == SET_CTCSSM || id == SET_DCSM) {	// 1.2.1: its own page (Receive, Transmit); # here turns both off
 			int rx = id == SET_CTCSSM ? SET_RTONE : SET_RDCS, tx = id == SET_CTCSSM ? SET_TONE : SET_DCS;
 			if (k == K_HASH) { ui_setting(rx)->v = ui_setting(tx)->v = 0; settings_apply(rx); settings_apply(tx); set_row(settings_view.selected); return; }

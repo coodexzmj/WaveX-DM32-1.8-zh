@@ -11,9 +11,9 @@
 
 | 文件 | 大小 | SHA-256 | 说明 |
 | --- | ---: | --- | --- |
-| `firmware/WaveX-DM32-1.8-中文版模块刷机页.html` | 8,128,172 | `b15740c7…` | **单文件全部内容**：内嵌 3 份固件（中文含 P25 845,892 B / 中文无 P25 835,124 B / 官方英文原版）＋ 声码器 95,736 B ＋ 外置字库包 487,424 B（16 px 全库） ＋ 完整简体中文版 WaveX CPS（含 Studio 模拟器 wasm/照片）；页面顺序为补丁说明 → 备份 → 刷机内容 → 第一步刷机 → 第二步传字库 → 第三步写频，可选语言与功能模块，免按键刷机，一键跳转中文 CPS 写频 |
+| `firmware/WaveX-DM32-1.8-中文版模块刷机页.html` | 8,153,830 | `9f57eb03…` | **单文件全部内容**：内嵌 3 份固件（中文含 P25 848,388 B / 中文无 P25 837,708 B / 官方英文原版）＋ 声码器 95,736 B ＋ 外置字库包 487,424 B（16 px 全库） ＋ 完整简体中文版 WaveX CPS（含 Studio 模拟器 wasm/照片）；页面顺序为补丁说明 → 备份 → 刷机内容 → 第一步刷机 → 第二步传字库 → 第三步写频，可选语言与功能模块，免按键刷机，一键跳转中文 CPS 写频 |
 
-字库包 `WXGF` v1（119 扇区，CRC32 `6c620f01`）：16 px 全 GB2312 单档（7,614 槽 × 64 B = 487,424 B，恰好占满数据闪存字体区），SHA-256 `7ec0c190f2…ed7d35`。内嵌 CPS 2,950,556 B（SHA-256 `d709d9fe…`，GB2312 名称字段 + 1.8.1 补全汉化），全部脚本/样式/资源内联，跳转保留 `file://` 的 WebSerial 上下文。**字库只需刷一次**：它写在独立数据闪存区，重刷固件不会擦掉；仅换新版字库（如 16 px 版）才需重传一次。
+字库包 `WXGF` v1（119 扇区，CRC32 `6c620f01`）：16 px 全 GB2312 单档（7,614 槽 × 64 B = 487,424 B，恰好占满数据闪存字体区），SHA-256 `7ec0c190f2…ed7d35`。内嵌 CPS 2,963,893 B（SHA-256 `caed58b6…`，GB2312 名称字段 + 1.8.1 补全汉化），全部脚本/样式/资源内联，跳转保留 `file://` 的 WebSerial 上下文。**字库只需刷一次**：它写在独立数据闪存区，重刷固件不会擦掉；仅换新版字库（如 16 px 版）才需重传一次。
 
 ### 刷机、上传字库与写频（同一页三步）
 
@@ -57,6 +57,15 @@
 ### 1.8.1 更新（2027-01）
 - **# 长按快捷指令菜单**：长按 `#` 弹出「快捷指令」列表（全部 25 项可设功能，含新增的「信道编辑」），OK 即执行；`#` 长按不再可在设置中指定（短按仍默认扫描、可改）。
 - **宫格再调整**：CB 与 GPS 定位移入「工具」宫格（现为两页 11 项），FM 收音机回到主宫格；联络在数字 DV 列表第一位；进入菜单的大标题与每个菜单底部的按键说明全部汉化（P25/APRS/SSTV/SSDV/WIRES-X 等协议名保留）。
+- **开机旋律 4 选 1**：设置 → 显示与声音 → 开机旋律（0 默认原乐句 / 旋律 1-4），存 `saved.x[195]`，`boot.c boot_melody()` 读取。
+- **结束音扩展**：结束音新增两种旋律（旋律 2 下行、旋律 3 双响上行，`radio.c` 模式表 4→6）；新增「结束音发 APRS」开关（`saved.x[196]`），发射结束时调用 `aprs_status_send_now()` 发出 APRS 设置里的状态内容。
+- **# 长按快捷指令改九宫格**：固定排序 9 项（VFO/信道、双守、发射功率、FM 收音机、GPS 开关、APRS 开关、发射 APRS 信标、信道编辑、AB 信道切换），1-9 直选、0 翻页、上下/P1/P2 移动、OK 执行；`tool_menu.c qa_*`。
+- **「联络」改名「当前数字模式设置」**：随当前数字模式显示不同内容（P25 下为 P25 通话组设置等）；`zh.inc APP_CONTACTS`。
+- **寻呼图标移除**：主宫格 `launcher.c apps[]` 去掉 PAGER，现 9 项，`WXAPPS` 隐藏位顺移为 0..8（刷机页勾选项同步）。
+- **首页 FM 显示频率**：正在收听 FM 时首页显示 `FM RADIO + 当前频率`（原 `FM RADIO ON`），`fm_khz()` 导出。
+- **快捷键默认显示实际功能**：「重置为默认 / 值 0」时列表直接显示该动作的默认功能名（如「扫描」「AB 切换」），不再显示「默认」。
+- **主页图标与底栏可自定义**：设置 → 显示与声音新增「主页图标」（9 个主宫格图标逐项开/关，OK 切换、# 全部打开，存 `saved.x[197]` 位掩码）与「底部菜单」（4 个底栏槽位逐槽换图标，存 `saved.x[198..201]`）；`launcher.c` 新增 `app_user_hide*`、`dock_slot_*`、`launcher_apply_saved()`。
+- **CPS 汉化补全**：`zh-cps.js` 字典 895→1,261 条，覆盖菜单子项、按钮、字段、状态提示与说明文字。
 
 
 | 项 | 内容 |
@@ -77,15 +86,15 @@
 ```bash
 cd source
 TC=/abs/path/to/csky-elfabiv2-gcc bash build.sh   # 工具链 csky-elfabiv2-gcc 13.3.0，0 警告
-# 产物：build/wavex-dm32.bin（845,892 B，sha256 40c7c632…e30de73b）
-#       build/wavex-dm32-zh-baofeng.bin（846,148 B）
+# 产物：build/wavex-dm32.bin（848,388 B，sha256 6ae7158a…cad917d6）
+#       build/wavex-dm32-zh-baofeng.bin（848,644 B）
 ```
 
 - 三路合并：`translation/scripts/p311_resolve.py`、`p311_make_lang.py`、`p311_fix_build.py`、`p311_set_default.py` 等（基于 `c245d15b` 基准树 + `git apply --3way`）。
 - 字库包生成：`translation/scripts/gen_ext_font.py`（读 `translation/zh_pairs_v18.tsv`，输出 `zhfont.bin` + `src/zh_data.h`）。
 - 合并刷机页生成：`translation/scripts/make_module_installer_v18.py`（内嵌 3 份固件 + 声码器 + `zhfont.bin` + 两段 WebSerial 流程 + 中文版 CPS 单页打包与跳转）；回环测试 `translation/scripts/test_combined_font.js`（假电台实现 `'z'`，逐字节比对 450,560 B 与扇区顺序）；CPS 集成校验 `check_cps_integration.py`、`test_cps_jump.py`（无头 Chrome 点击跳转 DOM 比对）。
 - CPS 中文名称字段 GB2312 补丁：`translation/scripts/patch_gb2312.py`（从 `cps/_ascii_backup/` 原始文件重打，覆盖 `cps/site` 与 `cps/dist/WaveX-DM32-CPS-中文版`）；往返测试 `translation/scripts/test_gb2312.js`。
-- 无 P25 变体：`translation/scripts/p311_resolve_nop25.py` + `p311_prep_nop25.py`（835,124 B）。
+- 无 P25 变体：`translation/scripts/p311_resolve_nop25.py` + `p311_prep_nop25.py`（837,708 B）。
 
 ---
 
@@ -96,8 +105,8 @@ TC=/abs/path/to/csky-elfabiv2-gcc bash build.sh   # 工具链 csky-elfabiv2-gcc 
 | 应用区上限 | 901,120 B |
 | 旧内置字库版固件 | 872,640 B（余 28,480） |
 | 外置字库 + 旧译表 | 793,824 B（余 107,296） |
-| **外置字库 + #311 框架（1.8.1zh）** | **845,892 B（余 55,228）** |
-| text 段 | 841,776 B，data 4,116 B，bss 199,128 B |
+| **外置字库 + #311 框架（1.8.1zh）** | **848,388 B（余 52,732）** |
+| text 段 | 844,188 B，data 4,200 B，bss 199,144 B |
 | #311 框架净增 | 约 +44,644 B（2 套 2,238 项指针表 ≈ 17.9 KB + `en.inc` 英文串 + `zh.inc` GB2312 译文 + 诊断 notice 表） |
 | 字库包（数据闪存） | 450,560 B（110 扇区，占 0x748000–0x7B0540，空档 491,520 B 用 91.7%） |
 

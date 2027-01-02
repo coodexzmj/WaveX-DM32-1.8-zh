@@ -2475,7 +2475,25 @@ LANG_TEXT(LANG_ZH_NAME, "Chinese (Simplified)")
 
 // 1.8.1zh (BI4BYF): the # hold's quick-action picker, the channel-edit key job and the GPS title
 LANG_TEXT(QA_TITLE                    , "Quick actions")
-LANG_TEXT(QA_KEYS                     , "Up Dn: pick   OK: run   Back: leave")
+LANG_TEXT(QA_KEYS                     , "1-9: pick   0: next page   OK: run   Back: leave")
 LANG_TEXT(QA_NEEDS_CHANNEL            , "Channel mode only")
 LANG_TEXT(VAL_CH_EDIT                 , "Channel edit")
 LANG_TEXT(NAV_GPS_TITLE               , "Position")
+
+// 1.8.1zh (this round): the boot melody, the roger melodies, the end tone's APRS status, the home icons and the
+// dock pages, the key jobs' real defaults, the dock slots
+LANG_TEXT(VAL_MELODY_1                , "Melody 1")
+LANG_TEXT(VAL_MELODY_2                , "Melody 2")
+LANG_TEXT(VAL_MELODY_3                , "Melody 3")
+LANG_TEXT(VAL_MELODY_4                , "Melody 4")
+LANG_TEXT(VAL_KEY_SQUELCH             , "Squelch")
+LANG_TEXT(VAL_NO_JOB                  , "None")
+LANG_TEXT(PREF_HOMEICON               , "Home icons")
+LANG_TEXT(PREF_DOCK                   , "Dock")
+LANG_TEXT(PREF_BOOTMEL                , "Boot melody")
+LANG_TEXT(PREF_ROGERAPRS              , "Roger APRS")
+LANG_TEXT(SETTINGS_HOMEICON           , "Home icons")
+LANG_TEXT(SETTINGS_DOCK               , "Dock")
+LANG_TEXT(DOCK_SLOT_PREFIX            , "Dock ")
+LANG_TEXT(VAL_ROGER_M2                , "Melody 2")
+LANG_TEXT(VAL_ROGER_M3                , "Melody 3")

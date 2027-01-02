@@ -154,6 +154,9 @@ new_main = '''<main>
       <li><b>长按 * 直达信道编辑</b>：信道模式下长按 <code>*</code> 直接进入当前信道的 EDIT 界面（VFO 模式长按 <code>*</code> 仍为监听；短按 <code>*</code> 仍为 A/B 切换）。</li>
       <li><b>APRS 听到的电台关机保留</b>：闪存新增 64 条环形日志（两扇区轮换写入，新站进、最旧出，关机保留，开机自动回灌最新 16 条到列表）。列表内存上限仍 16 条（RAM 有限），闪存里始终保留最近 64 条。恢复的记录含呼号/经纬度/符号/时间等，湿度风速等气象细节需重新收到后才完整。</li>
       <li><b>SSTV 最后一张图片关机保留</b>：收完的整图逐行存入数据闪存空闲区（字体区之后，220×176 RGB565），关机重开后进入 SSTV 应用即显示最后一张；存储扇区在接收过程中逐个回收，个别行可能有细小噪带。</li>
+      <li><b>1.8.1 汉化 · 快捷键全面可设</b>：SK1/SK2/P1/P2 短按与长按、<code>*</code> 均可在 设置 → 按键 选择功能（监听、VFO/信道、AB 切换、双守、上/下一区域、发射功率、锁键、短信、收音机、GPS 开关、APRS 开关、模式切换、发射 APRS 信标、天气、扫描、信道编辑等 25 项）。P1/P2 长按不再固定为静噪快调；<code>*</code> 短按默认 AB 切换、<code>#</code> 短按默认扫描（均为出厂默认值，可在设置改）。<code>#</code> 长按固定为「快捷指令」九宫格：VFO/信道、双守、发射功率、FM 收音机、GPS 开关、APRS 开关、发射 APRS 信标、信道编辑、AB 信道切换（1-9 直选、0 翻页、方向键/P1/P2 移动，OK 执行），不可再单独指定。<code>*</code> 长按监听/信道编辑偶发随机的问题一并修复（按键抖动容错）。</li>
+      <li><b>1.8.1 汉化 · 菜单重构</b>：天气、中继、CB、GPS 定位、时钟、信号、猎频、频谱、扫描、卫星合并进新的「工具」九宫格（两页，原工具列表改名「其他功能」并在其中）；FM 收音机回到主宫格；联络在数字 DV 列表第一位；「信息」从宫格移到底栏第二个图标（原聊天气泡取消）；编辑信道新增「双守 开/关」行（名称上方）；进入菜单的大标题与每个菜单底部的按键说明已全部汉化（P25/APRS/SSTV/SSDV/WIRES-X 等协议名保留）；图像应用名显示 SSTV 不汉化；模式里 SSB/AM 保持英文；WaveX 内置区域默认隐藏，刷机后自动打开你自己添加的第一个区域。</li>
+      <li><b>1.8.1 汉化 · 本次新增</b>：开机旋律 4 选 1（设置 → 显示与声音 → 开机旋律，0 保持原乐句）；结束音新增「旋律 2」「旋律 3」两种可选旋律；结束音新增「结束音发 APRS」开关，发射结束时按 APRS 设置内容发出一次 APRS 状态；「联络」更名「当前数字模式设置」（内容随当前数字模式变化）；首页 FM 接收时显示 <code>FM RADIO + 当前频率</code>；快捷键设置为默认值时直接显示该键的实际默认功能名而非「默认」；设置 → 显示与声音新增「主页图标」（逐项开关主宫格 9 个图标）与「底部菜单」（自定义底栏 4 个常驻图标）；寻呼图标从主宫格移除；CPS 补全菜单子项与说明汉化。</li>
     </ul>
     <p class="small" style="margin:10px 0 0">另：本页刷机时始终随附写入<b>宝锋 DM32 NRFB 050 数字语音声码器</b>（95,736 B，属刷机页附加数据，非固件代码补丁；英文原版同样写入）。</p>
   </div>
@@ -178,20 +181,18 @@ new_main = '''<main>
       <div class="gh">功能模块<small id="modHint"></small></div>
       <label class="opt"><input type="checkbox" id="modP25" checked> <span>P25 集群接收（Phase 2）<small>仅中文版：取消勾选则刷不含集群代码的轻量固件（约小 11 KB）</small></span></label>
       <div class="cols">
-        <label><input type="checkbox" class="apm" data-bits="17" checked> 游戏</label>
-        <label><input type="checkbox" class="apm" data-bits="21" checked> 图像 SSTV/SSDV</label>
-        <label><input type="checkbox" class="apm" data-bits="7" checked> APRS</label>
-        <label><input type="checkbox" class="apm" data-bits="8" checked> 卫星追踪</label>
-        <label><input type="checkbox" class="apm" data-bits="9" checked> 天气</label>
-        <label><input type="checkbox" class="apm" data-bits="10" checked> 中继列表</label>
-        <label><input type="checkbox" class="apm" data-bits="11" checked> FM 收音机</label>
-        <label><input type="checkbox" class="apm" data-bits="12" checked> 寻呼 PAGER</label>
-        <label><input type="checkbox" class="apm" data-bits="20" checked> CB</label>
-        <label><input type="checkbox" class="apm" data-bits="19" checked> GPS</label>
-        <label><input type="checkbox" class="apm" data-bits="1,2,15,16" checked> 频谱/扫描/信号/搜音</label>
-        <label><input type="checkbox" class="apm" data-bits="13,14" checked> 双守听/时钟</label>
+        <label><input type="checkbox" class="apm" data-bits="0" checked> 数字 DV（P25/DMR 入口）</label>
+        <label><input type="checkbox" class="apm" data-bits="1" checked> 区域</label>
+        <label><input type="checkbox" class="apm" data-bits="2" checked> 信道</label>
+        <label><input type="checkbox" class="apm" data-bits="3" checked> 最近</label>
+        <label><input type="checkbox" class="apm" data-bits="4" checked> APRS</label>
+        <label><input type="checkbox" class="apm" data-bits="5" checked> 游戏</label>
+        <label><input type="checkbox" class="apm" data-bits="6" checked> FM 收音机</label>
+        <label><input type="checkbox" class="apm" data-bits="7" checked> 图像 SSTV/SSDV</label>
+        <label><input type="checkbox" class="apm" data-bits="8" checked> 工具菜单</label>
+        <p class="small" style="margin:6px 0 0">寻呼图标已从主宫格移除；CB 与 GPS 定位在「工具」宫格内（工具宫格图标不参与隐藏掩码）。</p>
       </div>
-      <p class="small">取消勾选的应用不会显示在 Apps 宫格（WaveX 官方的应用掩码，代码仍在固件内；已设置为按键直达的仍可打开）。已保留：数字模式、信道、区域、联系人、最近、工具、消息。</p>
+      <p class="small">取消勾选的应用不会显示在 Apps 宫格（WaveX 官方的应用掩码，代码仍在固件内；已设置为按键直达的仍可打开）。1.8.1 汉化版的 Apps 宫格共 9 项：数字 DV、区域、信道、最近、APRS、游戏、FM 收音机、图像 SSTV/SSDV、工具；天气/中继/CB/GPS 定位/时钟/信号/猎频/频谱/扫描/卫星在「工具」九宫格（两页），「其他功能」列表也在其中；寻呼已从宫格移除；联络在数字 DV 列表内且改名「当前数字模式设置」；信息在底栏第二个图标；底栏 4 个常驻图标可在 设置 → 显示与声音 → 底部菜单 修改（主页图标开关在同组「主页图标」里）。</p>
     </div>
     <div class="grp">
       <div class="gh">数字语音声码器（自动写入，无需选择）</div>

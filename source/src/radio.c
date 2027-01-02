@@ -372,6 +372,7 @@ static int vfo_dmr, vfo_cc = 1, vfo_ts = 1;
 static uint32_t vfo_tg = 91;
 uint32_t radio_dmr_id(void) { return saved.dmr_id; }
 static int power, roger, busylock, txing, bursting;
+static uint8_t roger_aprs;			// 1.8.1zh: the APRS status text out when a transmission ends (Settings > FM > Roger APRS)
 static int sq_now(void), power_now(void);	// 1.1.3: the channel's own squelch / power, else the radio's
 static uint32_t tot_s, tx_ms;
 static const char *why = "";
@@ -430,6 +431,7 @@ int radio_vfo_extras(void) { return (vfo_offset ? 1 : 0) | (vfo_tone || vfo_rton
 void radio_set_power(int p) { power = p; }
 void radio_set_tot(uint32_t s) { tot_s = s; }
 void radio_set_roger(int on) { roger = on; }
+void radio_set_roger_aprs(int on) { roger_aprs = (uint8_t)(on != 0); }	// 1.8.1zh
 static uint8_t roger_lvl;			// 1.5 (Discord): Settings > FM > Roger level: 0 High (full), 1 Mid, 2 Low
 void radio_set_roger_level(int v) { roger_lvl = (uint8_t)(v % 3); }
 static uint8_t dmr_replies = 1;			// 1.5 (#75): Settings > DMR & digital > DMR replies (On to start)
@@ -1549,13 +1551,16 @@ int radio_ptt(int down)
 		// part of what it hears, which was the beep. On a DCS channel the beep comes before the turn-off code (it was
 		// left out there)
 		if (roger) {			// 1.5 (Discord: quiet on the other radio): Long, Low and Melody besides the short one
-			static const uint16_t pat[4][4][2] = {
+			// 1.8.1zh (this round): two more melodies (Settings > FM > Roger beep, values 5 and 6)
+			static const uint16_t pat[6][4][2] = {
 				{ { 1600, 60 }, { 1100, 70 } },				// On: as before
 				{ { 1600, 150 }, { 1100, 200 } },			// Long
 				{ { 900, 120 }, { 700, 160 } },			// Low: lower tones come through the other radio's de-emphasis louder
 				{ { 1047, 90 }, { 1319, 90 }, { 1568, 90 }, { 2093, 140 } },	// Melody: C E G C
+				{ { 1568, 90 }, { 1319, 90 }, { 1047, 90 }, { 784, 140 } },	// Melody 2: falling (C G E C)
+				{ { 880, 110 }, { 0, 40 }, { 880, 110 }, { 1760, 160 } },	// Melody 3: two beeps, then up (0: a rest)
 			};
-			const uint16_t (*t)[2] = pat[(roger - 1) & 3];
+			const uint16_t (*t)[2] = pat[(roger - 1) % 6];
 			c7_tone_level(roger_lvl == 2 ? 0x50 : roger_lvl == 1 ? 0x90 : 0xFF);	// 1.5: Roger level (High: as before)
 			for (int i = 0; i < 4 && t[i][0]; i++) { c7_tone(t[i][0]); delay_ms(t[i][1]); }	// (each as the short one always was)
 			c7_tone(0);
@@ -1563,6 +1568,9 @@ int radio_ptt(int down)
 		}
 		if (rf_tx_tail()) delay_ms(180);		// DCS turn-off code: squelch tails close cleanly (1.2.1: from the FD6818)
 		else if (roger) delay_ms(150);		// 1.7: the beep's end through a repeater
+		// 1.8.1zh (this round): the APRS status text out after the transmission (Settings > FM > Roger APRS): the
+		// content is the APRS settings' own (aprs.c sends it once the channel is free)
+		if (roger_aprs) aprs_status_send_now();
 		rf_tx_off();
 		txing = 0; rv.tx = 0;
 		tune();

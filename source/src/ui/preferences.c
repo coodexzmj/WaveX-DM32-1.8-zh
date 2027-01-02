@@ -11,6 +11,7 @@
 #include "geo.h"
 #include "gps.h"
 #include "icons.h"
+#include "launcher.h"		// 1.8.1zh: the home icons' mask and the dock's slots live in saved.x too
 #include "mini.h"
 #include "pocsag.h"
 #include "port.h"
@@ -57,8 +58,9 @@ static const ui_value_t v_pow[] = { V_TEXT(VAL_LOW), V_TEXT(VAL_MID), V_TEXT(VAL
 static const ui_value_t v_light[] = { V_RAW("10 s"), V_RAW("30 s"), V_RAW("1 min"), V_RAW("5 min"), V_TEXT(VAL_ALWAYS) };
 static const ui_value_t v_beeplvl[] = { V_TEXT(VAL_MID), V_TEXT(VAL_LOW), V_TEXT(VAL_HIGH) };	// the beeps' level (GitHub bug 33; High: as before)
 static const ui_value_t v_onoff[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_ON) };
-static const ui_value_t v_roger[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_ON), V_TEXT(VAL_LONG), V_TEXT(VAL_ROGER_LOW), V_TEXT(VAL_MELODY) };	// 1.5 (Discord): longer, lower and three-note roger beeps
+static const ui_value_t v_roger[] = { V_TEXT(VAL_OFF), V_TEXT(VAL_ON), V_TEXT(VAL_LONG), V_TEXT(VAL_ROGER_LOW), V_TEXT(VAL_MELODY), V_TEXT(VAL_ROGER_M2), V_TEXT(VAL_ROGER_M3) };	// 1.5 (Discord): longer, lower and three-note roger beeps
 static const ui_value_t v_onrev[] = { V_TEXT(VAL_ON), V_TEXT(VAL_OFF) };
+static const ui_value_t v_bootmel[] = { V_TEXT(VAL_DEFAULT), V_TEXT(VAL_MELODY_1), V_TEXT(VAL_MELODY_2), V_TEXT(VAL_MELODY_3), V_TEXT(VAL_MELODY_4) };	// 1.8.1zh: the boot jingle's melody (boot.c reads the kept byte)
 static const ui_value_t v_theme[] = { V_RAW("WaveX"), V_TEXT(VAL_NIGHT_RED), V_TEXT(VAL_BLACK_ORANGE), V_TEXT(VAL_THEME_LIGHT), V_TEXT(VAL_DEEP_SEA), V_TEXT(VAL_GRAPHITE), V_TEXT(VAL_CONTRAST), V_TEXT(VAL_PINK), V_TEXT(VAL_AUTO), V_TEXT(VAL_GREEN), V_TEXT(VAL_APRS_AUTO), V_TEXT(VAL_APRS_LIGHT), V_TEXT(VAL_APRS_DARK), V_TEXT(VAL_APRS_AMBER), V_TEXT(VAL_APRS_RED), V_TEXT(VAL_APRS_GREEN), V_TEXT(VAL_APRS_BLUE), V_TEXT(VAL_OUTDOOR) };	// 1.2: Green (Discord); APRS+: auto by the sun, light, dark, night in four colours
 static const ui_value_t v_region[] = { V_TEXT(VAL_AUTO), V_RAW("IARU R1"), V_RAW("IARU R2"), V_RAW("IARU R3") };	// the band plan for what sends by itself (region.c)
 static const ui_value_t v_apath[] = { V_RAW("WIDE1,2"), V_RAW("WIDE2-1"), V_RAW("WIDE2-2"), V_RAW("WIDE1-1"), V_TEXT(VAL_NONE) };	// 1.2: the APRS path (GitHub #15)
@@ -193,7 +195,7 @@ static setting_t settings[NSET] = {
 	[SET_TG] = { TXT_PREF_TG, IC_CONTACTS, C_GREEN, 13, v_tg, 0 },	// 1.7: two words, as everywhere else on the radio
 	[SET_POWER] = { TXT_PREF_POWER, IC_REPEAT, C_RED, 3, v_pow, 0 },
 	[SET_TOT] = { TXT_PREF_TOT, IC_RECENT, C_RED, 6, v_tot, 0 },
-	[SET_ROGER] = { TXT_PREF_ROGER, IC_CHAT, C_GREEN, 5, v_roger, 0 },
+	[SET_ROGER] = { TXT_PREF_ROGER, IC_CHAT, C_GREEN, 7, v_roger, 0 },
 	[SET_BUSY] = { TXT_PREF_BUSY, IC_RADIO, C_ORANGE, 2, v_onoff, 0 },
 	[SET_MIC] = { TXT_PREF_MIC, IC_CONTACTS, C_BLUE, 8, v_mic, 3 },	// EA7JRS (#76): RX or TX in the name (the digital ones are in DMR & digital)
 	[SET_MICD] = { TXT_PREF_MICD, IC_CONTACTS, C_BLUE, 9, v_micd, 0 },
@@ -270,6 +272,12 @@ static setting_t settings[NSET] = {
 	[SET_ABOUT] = { TXT_PREF_ABOUT, IC_RADIO, C_GRAY, 0, 0, 0 },
 	[SET_ZCARD] = { TXT_PREF_ZCARD, IC_ZONES, C_TEAL, 2, v_onrev, 0 },	// 1.8 (#212, PR #246): the zone over a large channel name on the home card (x[45] bit 6: off)
 	[SET_KISSF] = { TXT_PREF_KISSF, IC_RADIO, C_BLUE, 2, v_kissf, 0 },	// EA7JRS (PR #107): KISS on the APRS frequency or on the channel tuned (x[45] bit 5)
+	// 1.8.1zh (this round): the home grid's icons (a page of checkboxes: Display & sound opens it), the dock's four
+	// slots (the same), the boot melody and the APRS status sent when a transmission ends (analog FM)
+	[SET_HOMEICON] = { TXT_PREF_HOMEICON, IC_CHANNELS, C_TEAL, 0, 0, 0 },
+	[SET_DOCKC] = { TXT_PREF_DOCK, IC_TOOLS, C_GRAY, 0, 0, 0 },
+	[SET_BOOTMEL] = { TXT_PREF_BOOTMEL, IC_FM, C_PINK, 5, v_bootmel, 0 },	// (x[195])
+	[SET_ROGERAPRS] = { TXT_PREF_ROGERAPRS, IC_APRS, C_GREEN, 2, v_onoff, 0 },	// (x[196]; the status text is the APRS settings')
 };
 // The IARU region for the band plan of what sends by itself: the one chosen, or (Auto) the one of the GPS position,
 // of the last position known, or of the time zone chosen in Settings while there has been no position
@@ -287,15 +295,17 @@ int ui_region(void)
 // 1.5 (Discord, Laurent): the region known for sure (Settings > Region set by hand, a GPS fix now or before), for the
 // encryption check: a guess from the time zone keeps every region's amateur bands closed to it
 void region_update(void) { int v = settings[SET_REGION].v; radio_set_region(ui_region()); radio_region_sure((v >= 1 && v <= 3) || gps.fix || saved.last_lat != 0x7FFFFFFF); }
-_Static_assert(NSET <= 102, "no room for another Settings row: x[151..187] is full");
+_Static_assert(NSET <= 106, "no room for another Settings row: x[151..187] is full");
 // 1.5.1: the FM presets (fmpre.h) right after the rows, the weather codes after them (weather.inc: x[178..187]). Rows 65 and
 // up take x[151 + (row - 65)] and the last row (About) is never kept: a new row needs room found first
+// 1.8.1zh: the new rows after About sit past the key jobs (SET_HOMEICON and SET_DOCKC are folder rows, never kept;
+// SET_BOOTMEL and SET_ROGERAPRS at x[195..196], free bytes)
 _Static_assert(FMP_N == 8, "the FM app says 8 presets (full, two columns of four)");
-_Static_assert(SET_ABOUT == NSET - 10 && SET_BEEPLVL == NSET - 9 && SET_KISSF == NSET - 8 && SET_ZCARD == NSET - 7 && SET_P1K == NSET - 6 && SET_HASHL == NSET - 1 && 86 + SET_ABOUT - 1 < FMP_AT, "no room for another Settings row: x[151..168] is full (x[169..177]: the FM presets); rows after About are kept in bits (slot)");
+_Static_assert(SET_ABOUT == NSET - 14 && SET_BEEPLVL == NSET - 13 && SET_KISSF == NSET - 12 && SET_ZCARD == NSET - 11 && SET_P1K == NSET - 10 && SET_HASHL == NSET - 5 && SET_HOMEICON == NSET - 4 && SET_DOCKC == NSET - 3 && SET_BOOTMEL == NSET - 2 && SET_ROGERAPRS == NSET - 1 && 86 + SET_ABOUT - 1 < FMP_AT, "no room for another Settings row: x[151..168] is full (x[169..177]: the FM presets); rows after About are kept in bits (slot)");
 _Static_assert(FMP_AT + FMP_BYTES <= 178, "the FM presets run into the weather codes");
 uint8_t zone_card = 1;
 static uint8_t beep_row, kiss_row, zcard_row;	// 1.6: Beep level is kept in x[45] bits 1-2 (no byte left for a row), 1.7 KISS on in bit 5: their slots are these stand-ins (settings_apply, settings_restore)
-uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i >= SET_P1K ? &saved.x[188 + i - SET_P1K] : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// 1.8.1zh: the six key-job rows at x[188..193] (x[194]: the APRS beacon's last mode); where row i is kept (x[64..121] are taken)
+uint8_t *slot(int i) { return i == SET_BEEPLVL ? &beep_row : i == SET_KISSF ? &kiss_row : i == SET_ZCARD ? &zcard_row : i >= SET_BOOTMEL ? &saved.x[195 + i - SET_BOOTMEL] : i >= SET_P1K ? &saved.x[188 + i - SET_P1K] : i < 19 ? &saved.v[i] : i < 28 ? &saved.x[32 + i] : i < 40 ? &saved.x[160 + i] : i < 65 ? &saved.x[165 + i] : &saved.x[86 + i]; }	// 1.3: rows 65 and up at x[151..187] (they ran into the waypoints at x[230..253])	// (x[200..204]: the PIN)	// 1.8.1zh: the six key-job rows at x[188..193] (x[194]: the APRS beacon's last mode); the new rows at x[195..196]; where row i is kept (x[64..121] are taken)
 // 1.5: the new features' few bytes, packed (saved.x has 41 left): x[41..50] and, from x[187] down, x[166..187]. The
 // Settings rows take x[156..] going up (row 70 on), so a list kept from the top meets them last. A field is n bits from
 // bit b of x[at] on (little-endian bit order)
@@ -394,6 +404,7 @@ ui_preference_effect_t ui_preferences_apply(int i, int restoring)	// a row's val
 	case SET_ZCARD: zone_card = v == 0; if (!restoring) xbits_set(45, 6, 1, (uint32_t)v); break;
 	case SET_KISSF: radio_set_kiss_here(v == 1); if (!restoring) { xbits_set(45, 5, 1, (uint32_t)v); if (v == 1) ui_toast(ui_tr(TXT_SET_MSG_KISS)); } break;	// EA7JRS (PR #107)	// (x[45] bit 0: DCS read upside down)
 	case SET_ROGER: radio_set_roger(v); break;
+	case SET_ROGERAPRS: radio_set_roger_aprs(v); break;	// 1.8.1zh: the APRS status out when a transmission ends
 	case SET_HIPOW: cal_set_high_full(v == 0); break;	// 1.5 (PR #86, EA7JRS): 0 Full (as stock), 1 5 W
 	case SET_FMRXG: rf_fm_rx_db(fmrx_db[v % 5]); break;	// 1.5 (#76)
 	case SET_ROGLVL: radio_set_roger_level(v); break;	// 1.5
@@ -472,6 +483,7 @@ void settings_restore(void)	// at power-on: the saved values (if any) to every r
 	if (settings[SET_VOX].v) { settings[SET_VOX].v = 0; *slot(SET_VOX) = 0; settings_dirty(); }
 #endif
 	for (int i = 0; i < NSET; i++) if (i != SET_GPS) ui_preferences_apply(i, 1);
+	launcher_apply_saved();			// 1.8.1zh: the home icons' mask and the dock's four slots (launcher.c reads saved.x)
 }
 int ui_wake_on_signal(void) { return settings[SET_DIM].v == 1; }
 int ui_led_mode(void) { return settings[SET_LED].v; }
@@ -484,6 +496,23 @@ int ui_gps_on(void) { return settings[SET_GPS].v; }
 
 
 setting_t *ui_setting(int i) { return &settings[i]; }
+// 1.8.1zh: a key job row's "Default" shows what the key really does instead of the word (the one job list, the key's
+// own job is value 0); each row's own default job, by the keys11 code (core.c) and the radio's ways
+static ui_text_id_t key_default_of(int row)
+{
+	switch (row) {
+	case SET_SK1K: return TXT_VAL_MODE_SWITCH;	// the mode button
+	case SET_SK1L: return TXT_VAL_VFO_CHANNEL;	// back to the channels, or the next zone on one
+	case SET_SK2: return TXT_VAL_NO_JOB;		// (the radio's own default is the FM radio, 10: 0 keeps nothing)
+	case SET_SK2L: return TXT_SETTINGS_QUICK;	// (a new radio's default, though the row starts at 22)
+	case SET_P1K: case SET_P2K: return TXT_VAL_KEY_SQUELCH;	// the squelch step
+	case SET_P1L: case SET_P2L: return TXT_VAL_NO_JOB;
+	case SET_STARK: return TXT_VAL_AB_SWAP;		// the A/B swap, what * did
+	case SET_STARL: return TXT_VAL_MONITOR;		// the hold is the monitor (or the channel's EDIT)
+	case SET_HASHK: return TXT_VAL_SCAN;		// # starts the scan
+	default: return TXT_UI_EMPTY;
+	}
+}
 const char *ui_setting_value(int row, unsigned value)
 {
     if ((unsigned)row >= NSET) return "";
@@ -497,6 +526,9 @@ const char *ui_setting_value(int row, unsigned value)
     }
 
     if (!s->values) return "";
+
+    // 1.8.1zh: value 0 on a key-job row is the key's own job: say what it is
+    if (value == 0 && row >= SET_SK2 && row <= SET_HASHK && s->values == v_keyact) return ui_tr(key_default_of(row));
 
     const ui_value_t *option = &s->values[value];
 

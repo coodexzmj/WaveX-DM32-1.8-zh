@@ -329,6 +329,7 @@ int aprs_emergency_on(void) { return emerg_on; }
 
 // ---- the position beacon ----
 static int beacons_sent, status_due, beacon_due;
+void aprs_status_send_now(void) { status_due = 1; }	// 1.8.1zh: the status text out as soon as the channel is free (the end tone's APRS)
 static uint8_t txf[160];		// the frame being sent (beacons, status, messages, acks: one at a time)
 static uint32_t since_beacon = 0xFFFFFFF;	// the SmartBeaconing clock: any beacon restarts it (P2 too)
 static uint16_t last_course;

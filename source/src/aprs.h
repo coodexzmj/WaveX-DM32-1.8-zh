@@ -113,6 +113,7 @@ extern const uint16_t aprs_txd_ms[];
 #define N_STATUS_EVERY 4
 #define N_TXD 4
 void aprs_cfg_dirty(void);		// saved a moment later
+void aprs_status_send_now(void);	// 1.8.1zh: the status text out as soon as the channel is free (the end tone's APRS)
 
 // ---- the radio's side ----
 void aprs_init(void);

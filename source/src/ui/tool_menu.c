@@ -131,21 +131,48 @@ void tools_key(int k)
 	}
 }
 
-// ---- 1.8.1zh (BI4BYF): the # hold's quick-action picker. The whole key-job list (Settings > Keys), a row each:
-// OK runs the job and leaves, Back leaves without running anything. The # hold is not assignable any more (Settings
-// has no "# held" row), so the picker is the way to reach any job straight away
-static void qa_row(int i, char *a, char *b) { put_s(a, ui_setting_value(SET_SK1K, i + 1)); put_s(b, ">"); }
-void qa_list(void) { list_set(ui_screen_list(), ACT_CHEDIT, 0, qa_row); }	// rows 1..ACT_CHEDIT (0 is the key's own job, no row of it)
+// ---- 1.8.1zh (BI4BYF): the # hold's quick-action picker. 1.8.1zh (this round): a 3 x 3 grid of the key jobs,
+// the nine asked-for ones first (their own page), then the rest of the list in its order. Up / Down / P1 / P2 move
+// the selection, 1-9 run that cell of the page, 0 turns the page, OK runs the selected one, Back leaves
+static const uint8_t qa_actions[] = {
+	2, 4, 7, 10, 11, 12, 14, 24, 3,		// VFO / channel, dual watch, TX power, FM radio, GPS, APRS, the beacon, the channel edit, A/B
+	1, 5, 6, 8, 9, 13, 15, 16, 17,		// the rest of the job list, in its order
+	18, 19, 20, 21, 22, 23 };
+#define NQA ((int)(sizeof qa_actions / sizeof qa_actions[0]))
+#define QA_PAGE 9
+#define QA_NPAGES ((NQA + QA_PAGE - 1) / QA_PAGE)
+static int qa_sel, qa_page;
+static void qa_label(int a, char *b) { char *p = put_s(b, ui_setting_value(SET_SK1K, a)); fit_dots(&f_small, b, 62); (void)p; }
+static void qa_cell(int i)	// cell i of the page, painted whole (the selected one in the selection's colours)
+{
+	int a = qa_page * QA_PAGE + i, sel = i == qa_sel;
+	if (a >= NQA) { gfx_fill(8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, C_BG); return; }
+	char b[24]; qa_label(qa_actions[a], b);
+	int w = gfx_text_w(&f_small, b);
+	gfx_round(8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, 10, sel ? C_SELBG : C_CARD, C_BG);
+	gfx_text_box(&f_small, 8 + (i % 3) * 70 - 3, 44 + (i / 3) * 62 - 3, 66, 58, (66 - w) / 2, 24, b, sel ? C_SELTX : C_TEXT, sel ? C_SELBG : C_CARD);
+}
+static void qa_run(int a) { ui_open_home(); ui_key_job(a); }	// home first, then the job runs there
+void qa_list(void) { qa_sel = 0; qa_page = 0; }	// (A_QAPICK opens the grid: no list)
 void qa_draw(void)
 {
-	if (ui_screen_list()->row != qa_row || ui_screen_list()->count != ACT_CHEDIT) list_set(ui_screen_list(), ACT_CHEDIT, 0, qa_row);
-	list_draw(ui_screen_list(), ui_tr(TXT_QA_TITLE), ui_tr(TXT_QA_KEYS));
+	app_title(ui_tr(TXT_QA_TITLE));
+	for (int i = 0; i < QA_PAGE; i++) qa_cell(i);
+	for (int p = 0; p < QA_NPAGES; p++)	// the pages' dots, where the app grid's are
+		gfx_round(SAFE_W / 2 - QA_NPAGES * 6 + p * 12 + 3, 236, 6, 6, 3, p == qa_page ? C_TEXT : C_SEP, C_BG);
+	gfx_text_box(&f_tiny, 0, 252, SAFE_W, 16, (SAFE_W - gfx_text_w(&f_tiny, ui_tr(TXT_QA_KEYS))) / 2, 2, ui_tr(TXT_QA_KEYS), C_DIM, C_BG);
 }
 void qa_key(int k)
 {
-	if (k == K_UP || k == K_DOWN) { if (list_key(ui_screen_list(), k)) list_hint(ui_screen_list(), ui_tr(TXT_QA_KEYS)); return; }
-	if (k == K_OK) {
-		int i = ui_screen_list()->selected;
-		if (i < ACT_CHEDIT) { int a = i + 1; ui_open_home(); ui_key_job(a); }	// home first, then the job runs there
-	}
+	if (k == K_BACK) { ui_open_home(); return; }
+	if (k == K_0) { qa_page = (qa_page + 1) % QA_NPAGES; qa_sel = 0; qa_draw(); return; }
+	if (k >= K_1 && k <= K_9) { int i = qa_page * QA_PAGE + (k - K_1); if (i < NQA) qa_run(qa_actions[i]); return; }
+	if (k == K_OK) { int i = qa_page * QA_PAGE + qa_sel; if (i < NQA) { qa_run(qa_actions[i]); return; } return; }
+	int old = qa_sel;
+	if (k == K_P2) qa_sel = (qa_sel + 1) % QA_PAGE;
+	else if (k == K_P1) qa_sel = (qa_sel + QA_PAGE - 1) % QA_PAGE;
+	else if (k == K_DOWN) qa_sel = (qa_sel + 3) % QA_PAGE;
+	else if (k == K_UP) qa_sel = (qa_sel + QA_PAGE - 3) % QA_PAGE;
+	else return;
+	qa_cell(old); qa_cell(qa_sel);
 }

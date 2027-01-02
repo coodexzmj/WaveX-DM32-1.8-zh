@@ -5,7 +5,9 @@
 #include "gfx.h"
 #include "icons.h"
 #include "inbox.h"
+#include "preferences.h"	// 1.8.1zh: xbits / xbits_set (the icons' mask and the dock's slots)
 #include "route.h"
+#include "settings.h"		// (settings_dirty)
 #include "ui.h"
 #include "zh.h"
 #include "language.h"
@@ -22,11 +24,13 @@ typedef struct {
 // with the old Tools list, now "More tools", and the CB radio and the GPS position. FM radio came back to this
 // grid. Contacts went into the DV tile's list, first on it; Messages took the dock's Text bubble's place. A tile
 // the website's builder hides keeps its bit's meaning: the mask is this grid's order
+// 1.8.1zh (this round): the PAGER tile left the grid (Settings > Display & sound > Home icons hides the others);
+// the mask's bits follow this grid's order from now on
 static const app_t apps[] = {
 	{ TXT_APP_DIGITAL, IC_P25, C_PURPLE, A_DV }, { TXT_APP_ZONES, IC_ZONES, C_TEAL, A_ZONES },
 	{ TXT_APP_CHANNELS, IC_CHANNELS, C_GREEN, A_CHANNELS }, { TXT_APP_RECENT, IC_RECENT, C_ORANGE, A_RECENT },
-	{ TXT_APP_APRS, IC_APRS, C_GREEN, A_APRS }, { TXT_APP_PAGER, IC_PAGER, C_PURPLE, A_PAGER },
-	{ TXT_APP_GAMES, IC_GAME, C_GREEN, A_GAME }, { TXT_APP_FM, IC_FM, C_PINK, A_FM },	// 1.8.1zh: FM back out of the Tools grid
+	{ TXT_APP_APRS, IC_APRS, C_GREEN, A_APRS }, { TXT_APP_GAMES, IC_GAME, C_GREEN, A_GAME },
+	{ TXT_APP_FM, IC_FM, C_PINK, A_FM },	// 1.8.1zh: FM back out of the Tools grid
 	{ TXT_APP_IMAGES, IC_IMAGE, C_TEAL, A_IMAGES },	// the website's hide mask keeps its bit (EA7JRS, PR #123: SSTV and SSDV)
 	{ TXT_APP_TOOLSG, IC_TOOLS, C_BLUE, A_TOOLSG },	// 1.8.1zh: the Tools grid (Weather, Repeaters, CB, GPS, Clock, Signals, Hunt, Scope, Scan, Satellites, More tools)
 };
@@ -41,11 +45,36 @@ static const app_t tapps[] = {
 	{ TXT_APP_SAT, IC_SAT, C_ORANGE, A_SAT },
 	{ TXT_APP_TOOLS, IC_TOOLS, C_GRAY, A_TOOLS },	// "More tools": the old Tools list (graph, tone scan, Morse, ...)
 };
-static const app_t dock[] = {
+static const app_t dock0[] = {
 	{ TXT_APP_CALL, IC_PHONE, C_GREEN, A_CALL }, { TXT_APP_MESSAGES, IC_MAIL, C_GREEN, A_MSGS },	// 1.8.1zh: Messages where the Text bubble was
 	{ TXT_APP_RADIO, IC_RADIO, C_BLUE, A_NONE },
 	{ TXT_APP_SETUP, IC_SETTINGS, C_GRAY, A_NONE },
 };
+// 1.8.1zh (this round): the dock's four slots are the user's (Settings > Display & sound > Dock, one page a slot):
+// each slot is the built-in one (0xFF) or one of the candidates below — the four built-ins first, then the apps'
+// and the Tools grid's tiles. Kept in saved.x[198..201] (launcher_apply_saved, at power-on)
+static const app_t dock_cands[] = {
+	{ TXT_APP_CALL, IC_PHONE, C_GREEN, A_CALL }, { TXT_APP_MESSAGES, IC_MAIL, C_GREEN, A_MSGS },
+	{ TXT_APP_RADIO, IC_RADIO, C_BLUE, A_NONE }, { TXT_APP_SETUP, IC_SETTINGS, C_GRAY, A_NONE },
+	{ TXT_APP_DIGITAL, IC_P25, C_PURPLE, A_DV }, { TXT_APP_ZONES, IC_ZONES, C_TEAL, A_ZONES },
+	{ TXT_APP_CHANNELS, IC_CHANNELS, C_GREEN, A_CHANNELS }, { TXT_APP_RECENT, IC_RECENT, C_ORANGE, A_RECENT },
+	{ TXT_APP_APRS, IC_APRS, C_GREEN, A_APRS }, { TXT_APP_GAMES, IC_GAME, C_GREEN, A_GAME },
+	{ TXT_APP_FM, IC_FM, C_PINK, A_FM }, { TXT_APP_IMAGES, IC_IMAGE, C_TEAL, A_IMAGES },
+	{ TXT_APP_TOOLSG, IC_TOOLS, C_BLUE, A_TOOLSG },
+	{ TXT_APP_WEATHER, IC_WEATHER, C_CYAN, A_WEATHER }, { TXT_APP_REPEATERS, IC_REPEAT, C_TEAL, A_REPEAT },
+	{ TXT_APP_CB, IC_RADIO, C_ORANGE, A_CB }, { TXT_APP_GPS, IC_GPS, C_BLUE, A_GPS },
+	{ TXT_APP_CLOCK, IC_RECENT, C_BLUE, A_CLOCK },
+	{ TXT_APP_SIGNALS, IC_PAGER, C_ORANGE, A_SIGNALS }, { TXT_APP_HUNT, IC_SCAN, C_RED, A_HUNT },
+	{ TXT_APP_SCOPE, IC_SCOPE, C_GREEN, A_SCOPE }, { TXT_APP_SCAN, IC_SCAN, C_RED, A_SCAN },
+	{ TXT_APP_SAT, IC_SAT, C_ORANGE, A_SAT },
+	{ TXT_APP_TOOLS, IC_TOOLS, C_GRAY, A_TOOLS },
+	{ TXT_APP_CONTACTS, IC_CONTACTS, C_GREEN, A_CONTACTS }, { TXT_APP_MESSAGES, IC_CHAT, C_GREEN, A_TEXT },
+};
+#define NDOCK0 ((int)(sizeof dock0 / sizeof dock0[0]))
+#define NCANDS ((int)(sizeof dock_cands / sizeof dock_cands[0]))
+static uint8_t dock_cfg[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+static uint32_t user_hide;			// the user's own hide mask over the apps grid (Settings > Home icons), OR'd into the website's
+static const app_t *dock_at(int k) { return dock_cfg[k] < NCANDS ? &dock_cands[dock_cfg[k]] : &dock0[k]; }
 #define NAPPS ((int)(sizeof apps / sizeof apps[0]))
 #define NTOOLS ((int)(sizeof tapps / sizeof tapps[0]))
 // The website's builder can leave apps off the app screen: it finds "WXAPPS" in the image and sets the mask after it
@@ -58,11 +87,27 @@ static struct {
 } launcher = { .last_page = -1, .visible_count = -1 };
 static const app_t *grid_apps(void) { return launcher.tools ? tapps : apps; }
 static int grid_n(void) { return launcher.tools ? NTOOLS : NAPPS; }
-static void vis_init(void) { int N = grid_n(); launcher.visible_count = 0; for (int i = 0; i < N; i++) if (!(appmask.hide >> i & 1)) launcher.visible[launcher.visible_count++] = (uint8_t)i; if (!launcher.visible_count) { for (int i = 0; i < N; i++) launcher.visible[i] = (uint8_t)i; launcher.visible_count = N; } }
+static void vis_init(void) { int N = grid_n(); launcher.visible_count = 0; for (int i = 0; i < N; i++) if (!((appmask.hide | user_hide) >> i & 1)) launcher.visible[launcher.visible_count++] = (uint8_t)i; if (!launcher.visible_count) { for (int i = 0; i < N; i++) launcher.visible[i] = (uint8_t)i; launcher.visible_count = N; } }
 #define NV (launcher.visible_count < 0 ? (vis_init(), launcher.visible_count) : launcher.visible_count)
 #define APP(i) grid_apps()[launcher.visible[i]]
 #define PAGE 9
 #define NPAGES ((NV + PAGE - 1) / PAGE)
+
+// 1.8.1zh (this round): the grid's and the dock's user configuration, shared with the Settings pages
+int dock_cand_n(void) { return NCANDS; }
+const char *dock_cand_name(int v) { return ui_tr(dock_cands[v].name_id); }
+uint8_t dock_slot_get(int k) { return dock_cfg[k]; }
+void dock_slot_set(int k, uint8_t v) { dock_cfg[k] = v; saved.x[198 + k] = v; settings_dirty(); }
+int app_grid_n(void) { return NAPPS; }
+const char *app_grid_name(int i) { return ui_tr(apps[i].name_id); }
+uint32_t app_user_hide(void) { return user_hide; }
+void app_user_hide_set(uint32_t m) { user_hide = m; xbits_set(197, 0, 9, m); launcher_reset_selection(); }	// the grid draws again with it
+void launcher_apply_saved(void)		// 1.8.1zh: the icons' mask and the dock's slots, kept in saved.x[197..201]
+{
+	user_hide = xbits(197, 0, 9) & ((1u << NAPPS) - 1);
+	for (int k = 0; k < 4; k++) { uint8_t v = saved.x[198 + k]; dock_cfg[k] = v < NCANDS ? v : 0xFF; }
+	launcher.visible_count = -1;
+}
 
 static void tile(int i)
 {
@@ -71,8 +116,9 @@ static void tile(int i)
 		// Eric (#93): the tiles 5 px in from the dock's sides, as at the top and bottom; the selected one keeps its
 		// colour and white icon, with a ring round it in the theme's ring colour (C_RING: yellow on Outdoor)
 		int k = i - NV, cx = 30 + k * 160 / 3, y = 266;
-		color_t c = dock[k].color;
-		gfx_tile(cx - 19, y - 1, 38, 38, 10, sel ? 3 : 1, sel ? C_RING : C_GROUP, c, C_GROUP, icons_small[dock[k].icon], 9, 9, ICON_SMALL, C_WHITE);
+		const app_t *d = dock_at(k);
+		color_t c = d->color;
+		gfx_tile(cx - 19, y - 1, 38, 38, 10, sel ? 3 : 1, sel ? C_RING : C_GROUP, c, C_GROUP, icons_small[d->icon], 9, 9, ICON_SMALL, C_WHITE);
 		return;
 	}
 	int page = i / PAGE, k = i - page * PAGE;
@@ -151,7 +197,7 @@ void ui_demo_open(int i)
 	if (i >= NAPPS + 4) return;
 	launcher.selected = i;
 	if (i == NAPPS + 3) { ui_open_settings_root(); }
-	else open_app(i < NAPPS ? apps[i].id : dock[i - NAPPS].id);
+	else open_app(i < NAPPS ? apps[i].id : dock_at(i - NAPPS)->id);
 }
 static void grid_set(int tools)	// 1.8.1zh: the apps grid or the Tools grid (the same 3 x 3 and dock, its own tiles)
 {
@@ -165,7 +211,7 @@ void apps_key(int k)
 	if (k == K_OK) {
 		if (launcher.selected == NV + 3) { ui_open_settings_root(); }
 		else if (launcher.selected == NV + 2) { ui_open_home(); }	// RADIO: back home
-		else { int id = launcher.selected < NV ? APP(launcher.selected).id : dock[launcher.selected - NV].id;
+		else { int id = launcher.selected < NV ? APP(launcher.selected).id : dock_at(launcher.selected - NV)->id;
 			if (id == A_TOOLSG) { grid_set(1); return; }	// 1.8.1zh: the Tools grid
 			open_app(id); }
 		return;

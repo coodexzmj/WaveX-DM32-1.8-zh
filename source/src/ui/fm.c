@@ -332,4 +332,5 @@ void fm_init(void)
 
 void fm_reset_view(void) { fm.from_key = 0; fm.presets = 0; }
 int fm_playing(void) { return fm.playing; }
+uint32_t fm_khz(void) { return fm.khz; }	// 1.8.1zh: the home screen says "FM RADIO 100.0", so it needs the frequency
 int fm_chip_status(void) { return fm.chip; }

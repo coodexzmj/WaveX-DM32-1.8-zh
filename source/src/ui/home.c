@@ -101,7 +101,11 @@ void home_name(void)
 	if (home_layout()) return;
 	if (other_shown() && zl_shown == 1) put_s(t, rv.name);	// (its letter is in the corner)
 	else if (rv.dual == 2 && !rv.tx) { char *p = put_s(t, side_b_now() ? "A: " : "B: "); put_s(p, rv.name); }	// (the other side on the receiver: its own state, so its own name)
-	else if (fm_playing()) put_s(t, ui_tr(TXT_HOME_FM_ON));
+	else if (fm_playing()) {	// 1.8.1zh (this round): "FM RADIO 100.0" (the frequency tuned), not "FM RADIO ON"
+		char *p = put_s(t, "FM RADIO ");
+		p = put_u(p, fm_khz() / 1000, 1, ' '); *p++ = '.';
+		put_u(p, fm_khz() % 1000 / 100, 1, '0');
+	}
 	else put_s(t, rv.tx ? (pttb_hold ? "TX B" : rv.vox ? "VOX TX" : "TX") : rv.ch ? rv.name : side_b_now() ? "VFO-B" : "VFO-A");	// 1.2: VOX says it keyed (Discord); 1.7 (PR #180, EA7JRS): which VFO
 	// 1.7: a name too long for the line in the small size, then cut with ".." (it was cut through a letter at the dot)
 	const font_t *f = &f_med; int dy = 0;
