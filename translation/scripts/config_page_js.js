@@ -1,15 +1,19 @@
 // ---- 第 0 步：全菜单默认配置（1.8.1zh 设置目录 + WebSerial O/W/C 协议） ----
 const SETCAT = __SETCAT__;
-const CFG_STORE = 'wx18zh_settings_cfg_v1';
+const CFG_STORE = 'wx18zh_settings_cfg_v2';
+const CFG_DEFAULT = SETCAT.radio_default || {};
 let cfgTab = -1, cfgQuery = '', cfgVal = {};
+const ROW_BY_KEY = {};
+for (const r of SETCAT.rows) ROW_BY_KEY[r.key] = r;
 
-function cfgFactory() {
+function cfgFirmwareDefault() {
   const v = {};
   for (const r of SETCAT.rows) if (r.n > 0) v[r.key] = r['def'];
   v.LANG = 0; v.HOME_HIDE = 0; v.TRIM10 = 0;
   for (let k = 0; k < 4; k++) v['DOCK' + k] = k;   // each slot's built-in (0 -> dock0[k])
   return v;
 }
+function cfgFactory() { return Object.assign(cfgFirmwareDefault(), CFG_DEFAULT); }  // page default = radio's current settings
 function cfgCN() {
   const v = cfgFactory();
   v.LANG = 2;           // 简体中文
@@ -29,18 +33,70 @@ function cfgLoad() {
   } catch (e) {}
 }
 function cfgSave() { try { localStorage.setItem(CFG_STORE, JSON.stringify(cfgVal)); } catch (e) {} }
-function cfgChanged(r) { return cfgVal[r.key] !== undefined && cfgVal[r.key] !== r['def']; }
+function cfgBaseOf(k) { return CFG_DEFAULT[k] !== undefined ? CFG_DEFAULT[k] : (ROW_BY_KEY[k] ? ROW_BY_KEY[k]['def'] : 0); }
+function cfgChanged(r) { return cfgVal[r.key] !== undefined && cfgVal[r.key] !== cfgBaseOf(r.key); }
 function cfgSetSt(s, cls) { const e = $('cfgSt'); e.textContent = s; e.className = 'status ' + (cls || ''); }
 function cfgEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function cfgBar(pct) { const b = $('cfgFill'); if (b) b.style.width = Math.max(0, Math.min(100, pct || 0)).toFixed(0) + '%'; }
 
-function cfgMatch(r) {
+function cfgMatchItem(it) {
   if (!cfgQuery) return true;
   const q = cfgQuery.toLowerCase();
-  return r.name.toLowerCase().includes(q) || r.key.toLowerCase().includes(q) || r.values.join(' ').toLowerCase().includes(q);
+  if (it.kind === 'set') {
+    const r = ROW_BY_KEY[it.key];
+    return r && (r.name.toLowerCase().includes(q) || r.key.toLowerCase().includes(q) || r.values.join(' ').toLowerCase().includes(q));
+  }
+  const e = SETCAT.extras[it.key];
+  return e && (e.name.toLowerCase().includes(q) || it.key.toLowerCase().includes(q) ||
+    (e.values || []).join(' ').toLowerCase().includes(q) || (e.names || []).join(' ').toLowerCase().includes(q));
+}
+function cfgSetHtml(r) {
+  const ch = cfgChanged(r);
+  let html = '<div class="cfgr' + (ch ? ' changed' : '') + (r.inactive || !r.n ? ' off' : '') + '">';
+  html += '<div class="n">' + cfgEsc(r.name) + (ch ? '<span class="b">已改</span>' : '') +
+          '<small>' + cfgEsc(r.key) + (r.sub ? ' · ' + cfgEsc(r.sub) : '') + (r.inactive ? ' · 本版本未启用' : '') + '</small></div>';
+  if (r.n > 0) {
+    html += '<select data-key="' + r.key + '">';
+    for (let i = 0; i < r.n; i++)
+      html += '<option value="' + i + '"' + (i === cfgVal[r.key] ? ' selected' : '') + '>' + cfgEsc(r.values[i] || ('值 ' + i)) + '</option>';
+    html += '</select>';
+  } else html += '<span class="small">' + (r.key === 'SET_HASHL' ? '固定九宫格，不可修改' : '见本模块「主页图标 / 底部菜单」') + '</span>';
+  return html + '</div>';
+}
+function cfgExtraHtml(k) {
+  const E = SETCAT.extras, e = E[k];
+  const base = cfgBaseOf(k), ch = cfgVal[k] !== undefined && cfgVal[k] !== base;
+  let h = '<div class="cfgr wide' + (ch ? ' changed' : '') + '"><div class="n">' + cfgEsc(e.name) +
+          (ch ? '<span class="b">已改</span>' : '') + '<small>设置区扩展 · ' + cfgEsc(k) + '</small></div><div class="cfge" style="margin:0">';
+  if (k === 'language') {
+    h += '<select id="cfgLang">';
+    e.values.forEach((v, i) => { h += '<option value="' + i + '"' + (cfgVal.LANG === i ? ' selected' : '') + '>' + cfgEsc(v) + '</option>'; });
+    h += '</select><span class="small">选「简体中文」需已上传中文字库</span>';
+  } else if (k === 'home_icons') {
+    e.names.forEach((nm, i) => {
+      const show = !((cfgVal.HOME_HIDE >> i) & 1);
+      h += '<label class="cfgchk"><input type="checkbox" data-home="' + i + '"' + (show ? ' checked' : '') + '> ' + cfgEsc(nm) + '</label>';
+    });
+  } else if (k === 'dock_slots') {
+    for (let s = 0; s < 4; s++) {
+      h += '<select id="cfgDock' + s + '">';
+      e.names.forEach((nm, i) => {
+        const dis = i < 4 && i !== s ? ' disabled' : '';
+        h += '<option value="' + i + '"' + (cfgVal['DOCK' + s] === i ? ' selected' : '') + dis + '>' + (s + 1) + ': ' + cfgEsc(nm) + '</option>';
+      });
+      h += '</select>';
+    }
+    h += '<span class="small">0-3 为各槽位原内置项；4 起为桌面图标功能</span>';
+  } else if (k === 'trim_tenths') {
+    h += '<select id="cfgTrim10">';
+    for (let i = -9; i <= 9; i++) h += '<option value="' + i + '"' + (cfgVal.TRIM10 === i ? ' selected' : '') + '>' + (i > 0 ? '+' : '') + i + '</option>';
+    h += '</select><span class="small">配合「频偏微调」整 ppm 使用</span>';
+  }
+  return h + '</div></div>';
 }
 function cfgRender() {
   const tabs = $('cfgTabs'), body = $('cfgRows');
-  tabs.innerHTML = ''; body.innerHTML = '';
+  tabs.innerHTML = '';
   if (!cfgQuery) {
     const names = ['全部', ...SETCAT.groups];
     for (let i = -1; i < SETCAT.groups.length; i++) {
@@ -49,67 +105,37 @@ function cfgRender() {
       b.onclick = () => { cfgTab = i; cfgRender(); };
       tabs.appendChild(b);
     }
-  } else tabs.innerHTML = '<span class="small">搜索结果（所有分组）</span>';
-  let n = 0;
-  for (const r of SETCAT.rows) {
-    if (!r.n && r.key !== 'SET_HASHL' && r.key !== 'SET_HOMEICON' && r.key !== 'SET_DOCKC' && r.key !== 'SET_ABOUT') continue;
-    if (cfgTab >= 0 && r.group !== cfgTab && !cfgQuery) continue;
-    if (!cfgMatch(r)) continue;
-    let html = '<div class="cfgr' + (cfgChanged(r) ? ' changed' : '') + (r.inactive || !r.n ? ' off' : '') + '">';
-    html += '<div class="n">' + cfgEsc(r.name) + (cfgChanged(r) ? '<span class="b">已改</span>' : '') +
-            '<small>' + cfgEsc(r.key) + (r.inactive ? ' · 本版本未启用' : '') + '</small></div>';
-    if (r.n > 0) {
-      const cur = cfgVal[r.key];
-      html += '<select data-key="' + r.key + '">';
-      for (let i = 0; i < r.n; i++)
-        html += '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + cfgEsc(r.values[i] || ('值 ' + i)) + '</option>';
-      html += '</select>';
-    } else html += '<span class="small">' + (r.key === 'SET_HASHL' ? '固定九宫格，不可修改' : '在下方「主页图标 / 底部菜单」设置') + '</span>';
-    html += '</div>';
-    body.insertAdjacentHTML('beforeend', html);
-    n++;
+  } else tabs.innerHTML = '<span class="small">搜索结果（按模块排序）</span>';
+  let h = '', n = 0;
+  for (let gi = 0; gi < SETCAT.groups.length; gi++) {
+    if (cfgTab >= 0 && gi !== cfgTab && !cfgQuery) continue;
+    let items = [];
+    for (const it of SETCAT.module_items[gi]) {
+      if (it.kind === 'set') {
+        const r = ROW_BY_KEY[it.key];
+        if (!r || (r.inactive && !cfgQuery)) continue;
+      }
+      if (cfgMatchItem(it)) items.push(it);
+    }
+    if (!items.length) { if (cfgQuery) continue; if (cfgTab === gi) h += '<p class="small">本模块无设置项。</p>'; continue; }
+    if (!cfgQuery) h += '<div class="gh" style="margin:12px 0 6px">' + cfgEsc(SETCAT.groups[gi]) + ' <span class="small">（' + items.length + ' 项）</span></div>';
+    for (const it of items) {
+      h += it.kind === 'set' ? cfgSetHtml(ROW_BY_KEY[it.key]) : cfgExtraHtml(it.key);
+      n++;
+    }
   }
-  if (!n) body.innerHTML = '<p class="small">没有匹配的菜单项。</p>';
+  body.innerHTML = n ? h : '<p class="small">没有匹配的菜单项。</p>';
   body.querySelectorAll('select[data-key]').forEach(el => {
     el.onchange = () => { cfgVal[el.getAttribute('data-key')] = +el.value; cfgSave(); cfgRender(); };
   });
-  cfgRenderExtras();
-}
-function cfgRenderExtras() {
-  const E = SETCAT.extras, box = $('cfgExtras');
-  let h = '<div class="gh" style="margin-bottom:4px">语言与界面布局（不在设置菜单行内，同样存于设置区）</div>';
-  h += '<div class="cfge"><span class="n">' + cfgEsc(E.language.name) + '</span><select id="cfgLang">';
-  E.language.values.forEach((v, i) => { h += '<option value="' + i + '"' + (cfgVal.LANG === i ? ' selected' : '') + '>' + cfgEsc(v) + '</option>'; });
-  h += '</select><span class="small">选「简体中文」需已上传中文字库</span></div>';
-  h += '<div class="cfge"><span class="n">' + cfgEsc(E.home_icons.name) + '</span>';
-  E.home_icons.names.forEach((nm, i) => {
-    const show = !((cfgVal.HOME_HIDE >> i) & 1);
-    h += '<label class="cfgchk"><input type="checkbox" data-home="' + i + '"' + (show ? ' checked' : '') + '> ' + cfgEsc(nm) + '</label>';
-  });
-  h += '</div>';
-  h += '<div class="cfge"><span class="n">' + cfgEsc(E.dock_slots.name) + '</span>';
-  for (let k = 0; k < 4; k++) {
-    h += '<select id="cfgDock' + k + '">';
-    E.dock_slots.names.forEach((nm, i) => {
-      const dis = i < 4 && i !== k ? ' disabled' : '';   // built-ins are bound to their own slot in the firmware
-      h += '<option value="' + i + '"' + (cfgVal['DOCK' + k] === i ? ' selected' : '') + dis + '>' + (k + 1) + ': ' + cfgEsc(nm) + '</option>';
-    });
-    h += '</select>';
-  }
-  h += '<span class="small">0-3 为各槽位原内置项；4 起为桌面图标功能</span>';
-  h += '</div>';
-  h += '<div class="cfge"><span class="n">' + cfgEsc(E.trim_tenths.name) + '</span><select id="cfgTrim10">';
-  for (let i = -9; i <= 9; i++) h += '<option value="' + i + '"' + (cfgVal.TRIM10 === i ? ' selected' : '') + '>' + (i > 0 ? '+' : '') + i + '</option>';
-  h += '</select><span class="small">配合「频偏微调」整 ppm 使用</span></div>';
-  box.innerHTML = h;
-  $('cfgLang').onchange = e => { cfgVal.LANG = +e.target.value; cfgSave(); };
-  for (let k = 0; k < 4; k++) $('cfgDock' + k).onchange = e => { cfgVal['DOCK' + k] = +e.target.value; cfgSave(); };
-  $('cfgTrim10').onchange = e => { cfgVal.TRIM10 = +e.target.value; cfgSave(); };
-  box.querySelectorAll('input[data-home]').forEach(el => {
+  const lang = $('cfgLang'); if (lang) lang.onchange = e => { cfgVal.LANG = +e.target.value; cfgSave(); cfgRender(); };
+  for (let k = 0; k < 4; k++) { const d = $('cfgDock' + k); if (d) d.onchange = e => { cfgVal['DOCK' + k] = +e.target.value; cfgSave(); cfgRender(); }; }
+  const tr = $('cfgTrim10'); if (tr) tr.onchange = e => { cfgVal.TRIM10 = +e.target.value; cfgSave(); cfgRender(); };
+  body.querySelectorAll('input[data-home]').forEach(el => {
     el.onchange = () => {
       const i = +el.getAttribute('data-home');
       if (el.checked) cfgVal.HOME_HIDE &= ~(1 << i); else cfgVal.HOME_HIDE |= (1 << i);
-      cfgSave();
+      cfgSave(); cfgRender();
     };
   });
 }
@@ -254,14 +280,15 @@ function cfgToBlock(blk, scope) {
   }
   return blk;
 }
-async function cfgFetchBlock() {
-  const blk = new Uint8Array(SETCAT.size);
-  for (let off = 0; off < SETCAT.size; off += 256) {
+async function cfgFetchBlock(onProgress) {
+  const blk = new Uint8Array(SETCAT.size), chunks = Math.ceil(SETCAT.size / 256);
+  for (let off = 0, k = 0; off < SETCAT.size; off += 256, k++) {
     const len = Math.min(256, SETCAT.size - off), p = new Uint8Array(4);
     p[0] = off & 255; p[1] = off >> 8; p[2] = len & 255; p[3] = len >> 8;
     const r = await cfgCmd(0x52, p, 5000, 2);
     if (r.length < len) throw new Error('设置块读取不完整（偏移 ' + off + '）');
     blk.set(r.subarray ? r.subarray(0, len) : r, off);
+    if (onProgress) onProgress(k + 1, chunks, off + len, SETCAT.size);
   }
   return blk;
 }
@@ -271,14 +298,19 @@ function cfgErrHint(e) {
     : e.message;
 }
 async function cfgReadCurrent() {
-  $('cfgRead').disabled = true;
+  $('cfgRead').disabled = true; cfgBar(0);
   try {
     cfgSetSt('正在连接电台…', '');
     const ver = await cfgConnect();
     log('已连接电台 ' + ver.trim());
-    cfgSetSt('正在读取电台设置…', '');
+    cfgBar(0);
+    cfgSetSt('正在读取电台设置（0/9）…', '');
     await cfgCmd(0x4F, new Uint8Array(0), 5000, 2);
-    const blk = await cfgFetchBlock();
+    const blk = await cfgFetchBlock((k, n, got, total) => {
+      cfgBar(k / n * 100);
+      cfgSetSt('正在读取电台设置 ' + k + '/' + n + '（' + got + '/' + total + ' 字节）…', '');
+    });
+    cfgBar(100);
     cfgFromBlock(blk);
     cfgSetSt('已读取电台当前设置（' + ver.trim() + '），页面已同步', 'ok');
     log('已读取电台设置块 ' + SETCAT.size + ' 字节');
@@ -286,15 +318,18 @@ async function cfgReadCurrent() {
   await cfgClose(); $('cfgRead').disabled = false;
 }
 async function cfgApplyToRadio() {
-  $('cfgApply').disabled = true; $('cfgFill').style.width = '0';
+  $('cfgApply').disabled = true; cfgBar(0);
   const scope = (document.querySelector('input[name=cfgScope]:checked') || { value: 'all' }).value;
   try {
     cfgSetSt('正在连接电台…', '');
     const ver = await cfgConnect();
     log('已连接电台 ' + ver.trim() + '，准备' + (scope === 'all' ? '覆盖全部设置' : '只写已改项'));
-    cfgSetSt('正在读取电台当前设置…', '');
+    cfgSetSt('正在读取电台当前设置（0/9）…', '');
     await cfgCmd(0x4F, new Uint8Array(0), 5000, 2);
-    const cur = await cfgFetchBlock();
+    const cur = await cfgFetchBlock((k, n, got, total) => {
+      cfgBar(k / n * 100);
+      cfgSetSt('正在读取电台当前设置 ' + k + '/' + n + '（' + got + '/' + total + ' 字节）…', '');
+    });
     const tgt = cfgToBlock(new Uint8Array(cur), scope);
     const runs = [];
     for (let i = 4; i < SETCAT.size - 4;) {
@@ -310,7 +345,7 @@ async function cfgApplyToRadio() {
       const [off, data] = runs[k], p = new Uint8Array(2 + data.length);
       p[0] = off & 255; p[1] = off >> 8; p.set(data, 2);
       await cfgCmd(0x57, p, 6000, 3);
-      $('cfgFill').style.width = ((k + 1) / runs.length * 100).toFixed(0) + '%';
+      cfgBar((k + 1) / runs.length * 100);
     }
     cfgSetSt('正在保存设置（请勿断电）…', '');
     let c;
@@ -324,7 +359,7 @@ async function cfgApplyToRadio() {
 
 cfgLoad(); cfgRender();
 $('cfgSearch').oninput = e => { cfgQuery = e.target.value.trim(); cfgRender(); };
-$('cfgFactory').onclick = () => { cfgVal = cfgFactory(); cfgSave(); cfgRender(); cfgSetSt('已恢复固件出厂默认（尚未写入电台）', ''); };
+$('cfgFactory').onclick = () => { cfgVal = cfgFirmwareDefault(); cfgSave(); cfgRender(); cfgSetSt('已恢复固件出厂默认（尚未写入电台）；点「读取电台当前设置」可回到本机默认', ''); };
 $('cfgCN').onclick = () => { cfgVal = cfgCN(); cfgSave(); cfgRender(); cfgSetSt('已载入中国常用默认：简体中文 / 时区中国 / 24h / APRS 144.800（尚未写入电台）', ''); };
 $('cfgRead').onclick = cfgReadCurrent;
 $('cfgApply').onclick = cfgApplyToRadio;

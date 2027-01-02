@@ -108,22 +108,33 @@ for key, r in rows.items():
     r['off'] = off
     if nb != 8: r['bits'] = [bit, nb]
 
-# ---- groups (first 9, no VOX build) ----
+# ---- groups in the exact order of grp_rows[][18] (9 main modules) ----
 grp_names = re.search(r'static const ui_text_id_t grp_name\[\]\s*=\s*\{([\s\S]*?)\};', sv).group(1)
 groups_zh = [zh_of(x) for x in re.findall(r'TXT_\w+', grp_names)]
 assert len(groups_zh) == 15
 block = sv.split('static const int16_t grp_rows[][18] = {', 1)[1].split('#define NGRP 9', 1)[0]
-lines = [l for l in block.splitlines() if l.strip().startswith('{') and 'SET_' in l and 'SET_VOX' not in l]
-assert len(lines) >= 9, len(lines)
-grows = []
-for l in lines[:9]:
-    grows.append([k for k in re.findall(r'\b(SET_\w+)\b', l.split('//')[0])])
-# CTCSS / DCS subpages (opened from the FM group) and the VOX row (compiled out in this build)
-grows[1] = [k for k in grows[1] if k != 'SET_CTCSSM'] + ['SET_CTCSSM', 'SET_DCS', 'SET_DCSM', 'SET_RDCS', 'SET_VOX']
+raw_lines = [l.strip() for l in block.splitlines() if l.strip().startswith('{')]
+assert len(raw_lines) == 16, len(raw_lines)
+# raw_lines[1] is the #ifdef WAVEX_VOX branch, raw_lines[2] is the compiled #else branch
+grows = [[] for _ in range(9)]
+for gi, li in enumerate([0, 2, 3, 4, 5, 6, 7, 8, 9]):
+    grows[gi] = re.findall(r'\b(SET_\w+)\b', raw_lines[li].split('//')[0])
+# CTCSS / DCS are subpages opened from the FM group; keep them at the end of FM
+sub = re.findall(r'\b(SET_\w+)\b', raw_lines[10].split('//')[0]) + re.findall(r'\b(SET_\w+)\b', raw_lines[11].split('//')[0])
+grows[1] += [k for k in sub if k not in grows[1]] + ['SET_VOX']
+sub_keys = set(sub)
+# # hold is hard-wired to the 3x3 quick-action picker: show it right after SET_HASHK
+grows[6].append('SET_HASHL')
 for r in rows.values():
     r['group'] = next((i for i, g in enumerate(grows) if r['key'] in g), -1)
+    if r['key'] in sub_keys: r['sub'] = 'FM 子页'
     if r['key'] == 'SET_VOX': r['inactive'] = True
-assert all(r['group'] >= 0 for r in rows.values() if r['n'] > 0)
+assert all(r['group'] >= 0 for r in rows.values() if r['n'] > 0), [k for k, r in rows.items() if r['n'] > 0 and r['group'] < 0]
+for gi, g in enumerate(grows):
+    for oi, k in enumerate(g):
+        if k in rows and rows[k]['group'] < 0:
+            rows[k]['group'] = gi
+            rows[k]['order'] = oi
 
 # ---- extras: language, home icons mask, dock slots, trim tenths ----
 apps = re.search(r'static const app_t apps\[\]\s*=\s*\{([\s\S]*?)\};', lc).group(1)
@@ -135,16 +146,35 @@ dock0 = re.search(r'static const app_t dock0\[\]\s*=\s*\{([\s\S]*?)\};', lc).gro
 dock_defaults = [zh_of(x) for x in re.findall(r'TXT_\w+', dock0)]
 assert len(dock_defaults) == 4
 
+extras = dict(
+    language=dict(name='界面语言', off=2011, bits=[5, 3], values=['随固件默认', 'English', '简体中文'],
+                  group=3, order=grows[3].index('SET_HOMEICON') + 2.5, **{'def': 0}),
+    home_icons=dict(name='主页图标', off=2039, bits=[0, 9], names=app_names,
+                    group=3, order=grows[3].index('SET_HOMEICON') + 0.5, **{'def': 0}),
+    dock_slots=dict(name='底部菜单', off=2041, count=4, names=dock_defaults + dock_names,
+                    group=3, order=grows[3].index('SET_DOCKC') + 0.5, **{'def': [0, 1, 2, 3]}),
+    trim_tenths=dict(name='频偏微调 (0.1 ppm)', off=1911, bits=[0, 5], signed=True,
+                     group=5, order=grows[5].index('SET_TRIM') + 0.5, **{'def': 0}),
+)
+# Every menu item (settings rows + saved-area extras) ordered by module and by the radio's own row order
+items = [[] for _ in range(9)]
+for gi, g in enumerate(grows):
+    for oi, k in enumerate(g):
+        if k in rows: items[gi].append((oi, 'set', k))
+for ek, e in extras.items():
+    items[e['group']].append((e['order'], 'extra', ek))
+module_items = [[dict(kind=k, key=key) for _, k, key in sorted(g)] for g in items]
+
+radio_default_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'radio_default.json')
+if not os.path.exists(radio_default_path):
+    radio_default_path = os.path.join(ROOT, 'work', 'radio_default.json')
+radio_default = json.load(io.open(radio_default_path, encoding='utf-8')) if os.path.exists(radio_default_path) else {}
+
 catalog = dict(
     version='1.8.1zh', size=2120, nset=NSET,
-    groups=groups_zh[:9], group_rows=grows,
+    groups=groups_zh[:9], group_rows=grows, module_items=module_items,
     rows=[rows[k] for k in enum_keys],
-    extras=dict(
-        language=dict(name='界面语言', off=2011, bits=[5, 3], values=['随固件默认', 'English', '简体中文'], **{'def': 0}),
-        home_icons=dict(name='主页图标', off=2039, bits=[0, 9], names=app_names, **{'def': 0}),
-        dock_slots=dict(name='底部菜单', off=2041, count=4, names=dock_defaults + dock_names, **{'def': [0, 1, 2, 3]}),
-        trim_tenths=dict(name='频偏微调 (0.1 ppm)', off=1911, bits=[0, 5], signed=True, **{'def': 0}),
-    ),
+    extras=extras, radio_default=radio_default,
 )
 with io.open(OUT, 'w', encoding='utf-8', newline='\n') as f:
     json.dump(catalog, f, ensure_ascii=False, separators=(',', ':'))
