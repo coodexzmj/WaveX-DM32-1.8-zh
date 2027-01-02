@@ -111,24 +111,32 @@ function cfgRenderExtras() {
 }
 
 // ---- WebSerial: 0xAB 0xCD cmd len lo/hi payload checksum(=sum of cmd,len,data & 0xFF) ----
-let cfgPort = null, cfgW = null, cfgR = null, cfgRx = [], cfgWaiter = null, cfgLoop = false;
+let cfgPort = null, cfgW = null, cfgR = null, cfgRx = [], cfgWaiter = null, cfgLoop = false, cfgDrain = false;
 function cfgFeed(chunk) {
   for (const b of chunk) cfgRx.push(b);
-  while (cfgRx.length >= 6 && !(cfgRx[0] === 0xAB && cfgRx[1] === 0xCD)) cfgRx.shift();
-  if (cfgRx.length >= 6) {
+  if (cfgRx.length > 4096) cfgRx.splice(0, cfgRx.length - 4096);
+  for (;;) {
+    let i = 0;
+    while (i + 1 < cfgRx.length && !(cfgRx[i] === 0xAB && cfgRx[i + 1] === 0xCD)) i++;
+    if (i) cfgRx.splice(0, i);
+    if (cfgRx.length < 6) return;
     const n = cfgRx[3] | (cfgRx[4] << 8);
-    if (cfgRx.length >= 6 + n) {
-      const f = cfgRx.splice(0, 6 + n);
-      let s = 0; for (let i = 2; i < 5 + n; i++) s += f[i];
-      if ((s & 0xFF) !== f[5 + n]) { log('配置通道应答校验错，丢弃'); return; }
-      if (cfgWaiter) { const w = cfgWaiter; cfgWaiter = null; w({ cmd: f[2], payload: f.slice(5, 5 + n) }); }
+    if (n > 1030) { cfgRx.shift(); continue; }        // bogus length: resync on the next 0xAB 0xCD
+    if (cfgRx.length < 6 + n) return;
+    const f = cfgRx.splice(0, 6 + n);
+    let s = 0; for (let j = 2; j < 5 + n; j++) s += f[j];
+    if ((s & 0xFF) !== f[5 + n]) { log('配置通道应答校验错，丢弃并重新同步'); continue; }
+    if (cfgWaiter) {
+      if (!(f[2] & 0x80)) continue;                   // not an answer frame: ignore
+      const w = cfgWaiter; cfgWaiter = null;
+      w({ cmd: f[2], payload: new Uint8Array(f.slice(5, 5 + n)) });
     }
   }
 }
 async function cfgReadLoop() {
   cfgLoop = true;
   while (cfgLoop && cfgR) {
-    try { const { value, done } = await cfgR.read(); if (done) break; if (value) cfgFeed(value); }
+    try { const { value, done } = await cfgR.read(); if (done) break; if (value && !cfgDrain) cfgFeed(value); }
     catch (e) { break; }
   }
   cfgLoop = false;
@@ -141,26 +149,50 @@ async function cfgSend(cmd, payload) {
   f[5 + n] = s & 0xFF;
   await cfgW.write(f);
 }
-function cfgReply(cmd, ms) {
-  return new Promise((res, rej) => {
-    const t = setTimeout(() => { cfgWaiter = null; rej(new Error('串口超时')); }, ms);
-    cfgWaiter = r => { clearTimeout(t); if (r.cmd !== (cmd | 0x80)) rej(new Error('应答命令不符 0x' + r.cmd.toString(16))); else res(r.payload); };
-  });
-}
-async function cfgCmd(cmd, payload, ms) {
-  const w = cfgReply(cmd, ms || 6000);
-  await cfgSend(cmd, payload);
-  return await w;
+async function cfgCmd(cmd, payload, ms, tries) {
+  const want = cmd | 0x80, timeout = ms || 6000, n = tries || 1;
+  for (let k = 0; k < n; k++) {
+    if (k) { cfgRx = []; await new Promise(r => setTimeout(r, 80)); }
+    let timer = null, waiter = null;
+    const p = new Promise((res, rej) => {
+      waiter = r => {
+        if (r.cmd !== want) { log('忽略非预期应答 0x' + r.cmd.toString(16)); return; }
+        clearTimeout(timer); if (cfgWaiter === waiter) cfgWaiter = null; res(r.payload);
+      };
+      timer = setTimeout(() => {
+        if (cfgWaiter === waiter) cfgWaiter = null;
+        rej(new Error('串口超时（命令 0x' + cmd.toString(16).toUpperCase() + ' 无应答）'));
+      }, timeout);
+      cfgWaiter = waiter;
+    });
+    try { await cfgSend(cmd, payload); return await p; }
+    catch (e) {
+      clearTimeout(timer); if (cfgWaiter === waiter) cfgWaiter = null;
+      if (k + 1 >= n) throw e;
+      log('命令 0x' + cmd.toString(16).toUpperCase() + ' 无应答，重试 ' + (k + 1) + '/' + (n - 1) + '…');
+    }
+  }
 }
 async function cfgConnect() {
   if (!('serial' in navigator)) throw new Error('此浏览器不支持 WebSerial，请用 Chrome 或 Edge 打开');
   cfgPort = await navigator.serial.requestPort();
   await cfgPort.open({ baudRate: 115200 });
   cfgW = cfgPort.writable.getWriter(); cfgR = cfgPort.readable.getReader();
-  cfgRx = []; cfgWaiter = null; cfgReadLoop();
-  const idp = await cfgCmd(0x49, new Uint8Array(0), 5000);
-  const ver = String.fromCharCode.apply(null, Array.from(idp.slice(0, 14))).replace(/\0.*$/, '');
-  if (!ver.includes('WAVEX DM-32')) throw new Error('对讲机未应答 WaveX（当前版本：' + (ver || '无') + '）；请开机并把线缆设为 PC link');
+  cfgRx = []; cfgWaiter = null; cfgDrain = true; cfgReadLoop();
+  await new Promise(r => setTimeout(r, 180));        // discard residual bytes from the previous session
+  cfgRx = []; cfgDrain = false;
+  let ver = '';
+  for (let k = 0; k < 3; k++) {
+    try {
+      const idp = await cfgCmd(0x49, new Uint8Array(0), 2500, 2);
+      ver = String.fromCharCode.apply(null, Array.from(idp.slice(0, 14))).replace(/\0.*$/, '');
+      if (ver.includes('WAVEX DM-32')) break;
+      throw new Error('对讲机未应答 WaveX（当前身份：' + (ver || '无') + '）；请开机并把线缆设为 PC link');
+    } catch (e) {
+      if (k === 2) throw e;
+      cfgRx = []; log('身份探测无应答，重拨串口…');
+    }
+  }
   return ver;
 }
 async function cfgClose() {
@@ -215,24 +247,35 @@ function cfgToBlock(blk, scope) {
   }
   return blk;
 }
+async function cfgFetchBlock() {
+  const blk = new Uint8Array(SETCAT.size);
+  for (let off = 0; off < SETCAT.size; off += 256) {
+    const len = Math.min(256, SETCAT.size - off), p = new Uint8Array(4);
+    p[0] = off & 255; p[1] = off >> 8; p[2] = len & 255; p[3] = len >> 8;
+    const r = await cfgCmd(0x52, p, 5000, 2);
+    if (r.length < len) throw new Error('设置块读取不完整（偏移 ' + off + '）');
+    blk.set(r.subarray ? r.subarray(0, len) : r, off);
+  }
+  return blk;
+}
+function cfgErrHint(e) {
+  return e.message.includes('超时')
+    ? e.message + '；请确认电台已开机、线缆设为 PC link，关闭其他占用串口的程序后重试'
+    : e.message;
+}
 async function cfgReadCurrent() {
   $('cfgRead').disabled = true;
   try {
     cfgSetSt('正在连接电台…', '');
     const ver = await cfgConnect();
-    await cfgCmd(0x4F, new Uint8Array(0), 5000);
-    const blk = new Uint8Array(SETCAT.size);
-    for (let off = 0; off < SETCAT.size; off += 512) {
-      const len = Math.min(512, SETCAT.size - off), p = new Uint8Array(4);
-      p[0] = off & 255; p[1] = off >> 8; p[2] = len & 255; p[3] = len >> 8;
-      const r = await cfgCmd(0x52, p, 8000);
-      if (r.length < len) throw new Error('设置块读取不完整');
-      blk.set(r.subarray(0, len), off);
-    }
+    log('已连接电台 ' + ver.trim());
+    cfgSetSt('正在读取电台设置…', '');
+    await cfgCmd(0x4F, new Uint8Array(0), 5000, 2);
+    const blk = await cfgFetchBlock();
     cfgFromBlock(blk);
     cfgSetSt('已读取电台当前设置（' + ver.trim() + '），页面已同步', 'ok');
     log('已读取电台设置块 ' + SETCAT.size + ' 字节');
-  } catch (e) { cfgSetSt('读取失败：' + e.message, 'bad'); log('读取设置失败：' + e.message); }
+  } catch (e) { cfgSetSt('读取失败：' + cfgErrHint(e), 'bad'); log('读取设置失败：' + cfgErrHint(e)); }
   await cfgClose(); $('cfgRead').disabled = false;
 }
 async function cfgApplyToRadio() {
@@ -241,15 +284,10 @@ async function cfgApplyToRadio() {
   try {
     cfgSetSt('正在连接电台…', '');
     const ver = await cfgConnect();
-    await cfgCmd(0x4F, new Uint8Array(0), 5000);
-    const cur = new Uint8Array(SETCAT.size);
-    for (let off = 0; off < SETCAT.size; off += 512) {
-      const len = Math.min(512, SETCAT.size - off), p = new Uint8Array(4);
-      p[0] = off & 255; p[1] = off >> 8; p[2] = len & 255; p[3] = len >> 8;
-      const r = await cfgCmd(0x52, p, 8000);
-      if (r.length < len) throw new Error('设置块读取不完整');
-      cur.set(r.subarray(0, len), off);
-    }
+    log('已连接电台 ' + ver.trim() + '，准备' + (scope === 'all' ? '覆盖全部设置' : '只写已改项'));
+    cfgSetSt('正在读取电台当前设置…', '');
+    await cfgCmd(0x4F, new Uint8Array(0), 5000, 2);
+    const cur = await cfgFetchBlock();
     const tgt = cfgToBlock(new Uint8Array(cur), scope);
     const runs = [];
     for (let i = 4; i < SETCAT.size - 4;) {
@@ -260,16 +298,20 @@ async function cfgApplyToRadio() {
     }
     if (!runs.length) { cfgSetSt('配置与电台当前设置一致，无需写入', 'ok'); await cfgClose(); $('cfgApply').disabled = false; return; }
     cfgSetSt('正在写入 ' + runs.length + ' 段设置…', '');
+    log('开始写入 ' + runs.length + ' 段，共 ' + SETCAT.size + ' 字节设置区');
     for (let k = 0; k < runs.length; k++) {
       const [off, data] = runs[k], p = new Uint8Array(2 + data.length);
       p[0] = off & 255; p[1] = off >> 8; p.set(data, 2);
-      await cfgCmd(0x57, p, 6000);
+      await cfgCmd(0x57, p, 6000, 3);
       $('cfgFill').style.width = ((k + 1) / runs.length * 100).toFixed(0) + '%';
     }
-    const c = await cfgCmd(0x43, new Uint8Array(0), 10000);
+    cfgSetSt('正在保存设置（请勿断电）…', '');
+    let c;
+    try { c = await cfgCmd(0x43, new Uint8Array(0), 20000, 1); }
+    catch (e) { throw new Error('保存提交无应答，改动可能已写入但未确认：' + e.message); }
     cfgSetSt(c[0] ? '写入成功并已保存（' + runs.length + ' 段）。请关机再开机一次让全部设置生效。' : '电台报告保存失败，请重试。', c[0] ? 'ok' : 'bad');
     log('默认设置写入完成，' + runs.length + ' 段，电台 ' + ver.trim());
-  } catch (e) { cfgSetSt('写入失败：' + e.message, 'bad'); log('写入设置失败：' + e.message); }
+  } catch (e) { cfgSetSt('写入失败：' + cfgErrHint(e), 'bad'); log('写入设置失败：' + cfgErrHint(e)); }
   await cfgClose(); $('cfgApply').disabled = false;
 }
 
